@@ -264,7 +264,12 @@ class MainWindow(QMainWindow):
             ("about", lambda: AboutTab(self)),
         ]
         while self.pages.count():
-            self.pages.removeWidget(self.pages.widget(0))
+            old = self.pages.widget(0)
+            self.pages.removeWidget(old)
+            # Detach + schedule deletion so a rebuilt page's QTimers stop
+            # polling; removeWidget() alone leaves the widget alive.
+            old.setParent(None)
+            old.deleteLater()
         for key, make in plan:
             if self.restricted and key in privilege.ADMIN_ONLY_KEYS:
                 continue
@@ -384,6 +389,27 @@ class MainWindow(QMainWindow):
             self.notifications.log(f"🎮 {name} (PID {pid}) — Game Mode")
 
     # ── engine ─────────────────────────────────────────────────────────────
+    # ── stable engine slots ───────────────────────────────────────────────
+    # The engine must never be wired straight to a page object: switching the
+    # language rebuilds every page, which destroys the old objects and leaves
+    # a direct connection attached to nothing (the dashboard froze until the
+    # app was restarted). These slots live on the window, resolve the current
+    # page on every signal, and survive any rebuild.
+    def _on_snapshot(self, snap: dict):
+        page = getattr(self, "dashboard", None)
+        if page is not None:
+            page.on_snapshot(snap)
+
+    def _on_notify_done(self, results: list):
+        page = getattr(self, "notifications", None)
+        if page is not None:
+            page.log_results(results)
+
+    def _on_engine_failed(self, message: str):
+        page = getattr(self, "notifications", None)
+        if page is not None:
+            page.log(f"⚠ {message}")
+
     def start_engine(self):
         if self.engine and self.engine.isRunning():
             return
@@ -391,12 +417,11 @@ class MainWindow(QMainWindow):
         self.engine = engine_mod.MonitorEngine(
             interval=float(self.settings.get("interval", 2.0)),
             thresholds={"cpu_total": th.get("cpu"), "ram_used": th.get("ram")})
-        self.engine.snapshot.connect(self.dashboard.on_snapshot)
+        self.engine.snapshot.connect(self._on_snapshot)
         self.engine.snapshot.connect(self._record_history)
         self.engine.threshold_hit.connect(self._on_threshold)
-        self.engine.failed.connect(
-            lambda e: self.notifications.log(f"⚠ {e}"))
-        self.engine.notify_done.connect(self.notifications.log_results)
+        self.engine.failed.connect(self._on_engine_failed)
+        self.engine.notify_done.connect(self._on_notify_done)
         self.engine.set_channels(self.settings.get("channels", []))
         self.engine.start()
         self.engine_status.setText("🟢 " + self.T("engine_on"))
@@ -417,7 +442,9 @@ class MainWindow(QMainWindow):
                 pass
 
     def _on_threshold(self, label: str, value: float, limit: float):
-        self.notifications.log(f"🚨 {label}: {value:.0f}% ≥ {limit:.0f}%")
+        page = getattr(self, "notifications", None)
+        if page is not None:
+            page.log(f"🚨 {label}: {value:.0f}% ≥ {limit:.0f}%")
 
     def send_status_now(self):
         if not self.engine or not self.engine.isRunning():

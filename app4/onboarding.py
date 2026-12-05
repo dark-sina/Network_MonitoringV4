@@ -43,37 +43,38 @@ class OnboardingOverlay(QWidget):
 
     # ── steps (targets resolved lazily so language switches are safe) ──────
     def _build_steps(self):
-        mw = self.main
+        # Address pages by NAV KEY, never by index: NAV_KEYS order changed
+        # once already (nav_netmon was inserted) and restricted mode drops the
+        # admin pages, so a hard-coded number silently highlights the wrong
+        # card on every launch.
         self._steps = [
-            # indices MUST match main_window.NAV_KEYS order:
-            # 0 dashboard, 1 ping, 2 processes, 3 history, 4 wifi, 5 dns,
-            # 6 dnsset, 7 ipscan, 8 portscan, 9 geoip, 10 speedtest,
-            # 11 capture, 12 diag, 13 game, 14 firewall, 15 security,
-            # 16 automation, 17 notifications, 18 help, 19 settings, 20 about
-            TourStep(lambda: self._page_widget(0), "📊 داشبورد",
+            TourStep(lambda: self._page_by_key("dashboard"), "📊 داشبورد",
                      "اینجا وضعیت زنده سیستم و شبکه را می‌بینید: سرعت دانلود/آپلود، "
                      "پردازنده، حافظه و پرمصرف‌ترین پروسه‌ها."),
-            TourStep(lambda: self._page_widget(13), "🎮 Game Boost",
+            TourStep(lambda: self._page_by_key("nav_game"), "🎮 Game Boost",
                      "بازی در حال اجرا را اسکن کنید و با یک کلیک اولویت CPU/I-O، "
                      "پلن برق و اولویت شبکه را بالا ببرید. حالت خودکار هم دارد."),
-            TourStep(lambda: self._page_widget(7), "🛰 اسکنرها",
+            TourStep(lambda: self._page_by_key("nav_ipscan"), "🛰 اسکنرها",
                      "اسکنر IP و پورت، ابزار DNS، تست سرعت و کپچر بسته‌ها — "
                      "همه ابزارهای حرفه‌ای شبکه اینجاست."),
-            TourStep(lambda: self._page_widget(16), "🤖 اتوماسیون",
+            TourStep(lambda: self._page_by_key("nav_automation"), "🤖 اتوماسیون",
                      "قوانین IF/THEN بسازید: اگر CPU بالا رفت، اگر بازی اجرا شد، "
                      "اگر لاتنسی زیاد شد… خودکار اعلان یا بهینه‌سازی انجام شود. "
                      "پروفایل‌های آماده هم دارد."),
-            TourStep(lambda: self._page_widget(17), "🔔 اعلان‌ها",
+            TourStep(lambda: self._page_by_key("notifications"), "🔔 اعلان‌ها",
                      "از گوشی هم سیستم را پایش کنید: بله/ایتا بدون فیلترشکن، "
                      "تلگرام با پروکسی، وب‌هوک و ایمیل."),
-            TourStep(lambda: self._page_widget(19), "⚙ تنظیمات",
+            TourStep(lambda: self._page_by_key("settings"), "⚙ تنظیمات",
                      "زبان، پوسته و فاصله نمونه‌برداری. همین تور از تب راهنما هم "
                      "قابل اجرای دوباره است. موفق باشید! 🚀"),
         ]
 
-    def _page_widget(self, idx: int):
+    def _page_by_key(self, nav_key: str):
+        """Page widget for a NAV key, or None when that page is not shown
+        (e.g. an admin page in restricted mode)."""
         try:
-            return self.main.pages.widget(idx)
+            keys = self.main.NAV_KEYS
+            return self.main.pages.widget(keys.index(nav_key))
         except Exception:
             return None
 

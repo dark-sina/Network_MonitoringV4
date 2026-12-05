@@ -1,8 +1,14 @@
 """Tests for netmon.tabs.security_audit scoring — python tests/test_security_audit.py"""
+import datetime
 import sys
 import unittest
 
 sys.path.insert(0, ".")
+
+
+def _days_ago(days: int) -> str:
+    """ISO date N days before today — fixtures must not age out."""
+    return (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
 
 from netmon.tabs.security_audit import (  # noqa: E402
     CHECKS,
@@ -28,7 +34,9 @@ def good_raw():
             {"name": "Public", "enabled": True, "inbound": "Block"},
         ],
         "wuService": {"status": "Running", "startType": "Manual"},
-        "wuLastInstall": "2026-09-15",
+        # Relative to today: a recently patched machine must stay "ok" no
+        # matter when the suite runs (the old fixed date silently rotted).
+        "wuLastInstall": _days_ago(3),
         "rebootPending": False,
         "uac": {"enableLUA": 1, "consentAdmin": 5, "secureDesktop": 1},
         "passwordPolicy": {"minLen": 8, "lockout": 10, "unlockMinutes": 30},
@@ -111,7 +119,7 @@ class ScoringTests(unittest.TestCase):
     def test_hotfix_fallback_for_update_age(self):
         raw = good_raw()
         raw["wuLastInstall"] = None
-        raw["wuLastHotfix"] = "2026-09-10"  # recent hotfix → still ok
+        raw["wuLastHotfix"] = _days_ago(5)  # recent hotfix → still ok
         r = {x["id"]: x for x in evaluate_checks(raw, True)}["wu_age"]
         self.assertEqual(r["status"], "ok")
 

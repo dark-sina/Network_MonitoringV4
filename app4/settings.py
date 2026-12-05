@@ -1,12 +1,23 @@
 """app4.settings — atomic JSON settings for the V4 app.
 
-Stored at netmon_settings4.json beside the app (or exe when frozen),
-mirroring the v3 persistence pattern.
+User state (window geometry, notification channels, the remote-panel PIN
+hash) lives in the per-user profile, NOT in the source/install folder:
+
+* running from source  → %APPDATA%\\NetworkMonitor4\\netmon_settings4.json
+* frozen (PyInstaller) → beside the executable, so a portable build stays
+  self-contained
+
+An existing ``netmon_settings4.json`` next to the code is migrated on first
+load, so nobody loses their PIN, channels or window size.
 """
 
 import json
 import os
+import shutil
 import sys
+
+APP_DIR_NAME = "NetworkMonitor4"
+SETTINGS_NAME = "netmon_settings4.json"
 
 DEFAULTS = {
     "language": "fa",
@@ -29,17 +40,60 @@ DEFAULTS = {
 }
 
 
+def _code_dir() -> str:
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def _user_dir() -> str:
+    root = os.environ.get("APPDATA") or os.path.expanduser("~")
+    path = os.path.join(root, APP_DIR_NAME)
+    try:
+        os.makedirs(path, exist_ok=True)
+    except Exception:
+        return _code_dir()          # last resort: keep the app working
+    return path
+
+
 def _settings_path() -> str:
     if getattr(sys, "frozen", False):
-        base = os.path.dirname(sys.executable)
-    else:
-        base = os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(base, "netmon_settings4.json")
+        return os.path.join(os.path.dirname(sys.executable), SETTINGS_NAME)
+    return os.path.join(_user_dir(), SETTINGS_NAME)
+
+
+def _legacy_paths() -> list[str]:
+    """Where older builds kept the file — checked once for migration."""
+    base = _code_dir()
+    paths = [os.path.join(base, SETTINGS_NAME)]
+    try:
+        if getattr(sys, "frozen", False):
+            paths.append(os.path.join(os.path.dirname(sys.executable), SETTINGS_NAME))
+    except Exception:
+        pass
+    return paths
+
+
+def _migrate_if_needed(path: str) -> None:
+    """Copy an old settings file into the profile once, then leave it alone."""
+    if os.path.exists(path):
+        return
+    for legacy in _legacy_paths():
+        if os.path.abspath(legacy) == os.path.abspath(path):
+            continue
+        if not os.path.exists(legacy):
+            continue
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            shutil.copy2(legacy, path)
+            return
+        except Exception:
+            continue
 
 
 def load_settings() -> dict:
+    path = _settings_path()
+    _migrate_if_needed(path)
     try:
-        with open(_settings_path(), encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
     except Exception:
         data = {}

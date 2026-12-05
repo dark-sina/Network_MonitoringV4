@@ -1,14 +1,30 @@
 # Network Monitor — runtime dependencies.
-# Verified against Python 3.13 on Windows; install with:
-#     pip install -r requirements.txt
-# Run with administrator/root rights: the app re-launches itself elevated for
-# raw-ICMP pings and firewall/QoS operations (see netmon/admin.py).
+# Verified against Python 3.14 on Windows. Entry point:
+#     python network_monitor4.py
+# The app re-launches itself elevated (UAC) for raw-ICMP pings and firewall/QoS
+# operations — see app4/privilege.py.
+#
+#     python -m venv .venv
+#     .venv\Scripts\pip install -r requirements.txt
 
+# ── GUI stack (the actual app) ──────────────────────────────────────────
+PySide6>=6.11               # core widgets / QtCore / QtGui
+PySide6-Addons>=6.11        # QtWebEngine: the embedded GeoIP map
+psutil>=7.0
+
+# ── Required by the legacy netmon modules that v4 imports ───────────────
+# netmon/_base.py pulls these in for every consumer (icmp, history_db,
+# win_boost, net_info...), even though v4 itself draws no Tk widgets with
+# them. Removing these imports is tracked as the netmon clean-up; until
+# then they must stay installed or `import netmon.icmp` fails.
 customtkinter>=5.2.2
 matplotlib>=3.10
-psutil>=7.0
 
 # Optional: system-tray icon. Without these the app still runs, it just starts
 # without a tray icon (netmon/_base.py sets _TRAY_AVAILABLE = False).
 pystray>=0.19
 Pillow>=10.0
+
+# ── Build only (packaging an .exe) ──────────────────────────────────────
+# Not needed to run from source; see network_monitor4.spec.
+PyInstaller>=6.22
