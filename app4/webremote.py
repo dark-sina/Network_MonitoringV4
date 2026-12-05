@@ -271,14 +271,57 @@ def api_ping(host: str, count: int = 4, timeout: float = 1.0) -> dict:
 
 def api_geoip(host: str) -> dict:
     import urllib.request
-    q = f"http://ip-api.com/json/{host}" if host else "http://ip-api.com/json/"
-    url = q + "?fields=status,message,country,city,isp,org,as,query,lat,lon"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=8) as resp:
-        data = json.loads(resp.read().decode("utf-8", "replace"))
-    if data.get("status") != "success":
-        return {"error": data.get("message") or "lookup failed"}
-    return data
+    # Try ip-api, then ipwho.is, then ipapi.co (robust fallback).
+    targets = []
+    if host:
+        targets.append(f"http://ip-api.com/json/{host}?fields=status,message,country,city,isp,org,as,query,lat,lon")
+        targets.append(f"https://ipwho.is/{host}")
+        targets.append(f"https://ipapi.co/{host}/json/")
+    else:
+        targets.append("http://ip-api.com/json/?fields=status,message,country,city,isp,org,as,query,lat,lon")
+        targets.append("https://ipwho.is/")
+        targets.append("https://ipapi.co/json/")
+    last_err = "lookup failed"
+    for url in targets:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+            if "ip-api" in url:
+                if data.get("status") == "success":
+                    return data
+                last_err = data.get("message") or last_err
+                continue
+            if "ipwho" in url:
+                if data.get("success", True) and (data.get("ip") or data.get("latitude")):
+                    conn = data.get("connection") or {}
+                    tz = data.get("timezone") or {}
+                    tzv = tz.get("id") if isinstance(tz, dict) else tz
+                    return {"status": "success", "query": data.get("ip"),
+                            "country": data.get("country"),
+                            "city": data.get("city"),
+                            "isp": conn.get("isp") or data.get("isp"),
+                            "org": conn.get("org") or data.get("org"),
+                            "as": conn.get("asn"),
+                            "lat": data.get("latitude"),
+                            "lon": data.get("longitude")}
+                last_err = data.get("message") or last_err
+                continue
+            # ipapi.co
+            if data.get("latitude") is not None or data.get("ip"):
+                return {"status": "success", "query": data.get("ip"),
+                        "country": data.get("country_name"),
+                        "city": data.get("city"),
+                        "isp": data.get("org"), "org": data.get("org"),
+                        "as": data.get("asn"),
+                        "lat": data.get("latitude"),
+                        "lon": data.get("longitude")}
+            last_err = data.get("error") or last_err
+        except Exception as exc:
+            code = getattr(exc, "code", None)
+            last_err = f"HTTP {code}" if code else str(exc)[:60]
+            continue
+    return {"error": last_err}
 
 
 def api_ipscan(cidr: str) -> dict:

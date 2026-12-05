@@ -10,7 +10,7 @@ from app4.help_db import DOCS, FAQ, TROUBLESHOOT
 from app4.strings import tr
 from app4.ui_common import card, scroll_page
 
-DEFAULT_UPDATE_REPO = "dark-sina/network_monitoring"
+DEFAULT_UPDATE_REPO = "dark-sina/Network_MonitoringV4"
 
 
 class _Acc(QFrame):
@@ -128,21 +128,20 @@ class HelpTab(QWidget):
             failed = Signal(str)
             def run(self):
                 try:
-                    from netmon.updater import (_pick_asset, fetch_latest_release,
+                    from netmon.updater import (fetch_latest_release,
                                                 is_newer)
                     rel = fetch_latest_release(DEFAULT_UPDATE_REPO, timeout=15)
-                    asset = _pick_asset(rel)
-                    if not asset:
+                    if not rel.get("asset_url"):
                         self.failed.emit("no asset")
                         return
-                    if not is_newer(rel.get("tag_name", ""), __version__):
+                    if not is_newer(rel.get("tag", ""), __version__):
                         self.done.emit({"up_to_date": True,
-                                        "tag": rel.get("tag_name", "")})
+                                        "tag": rel.get("tag", "")})
                         return
                     self.done.emit({"up_to_date": False,
-                                    "tag": rel.get("tag_name", ""),
-                                    "url": asset["url"],
-                                    "body": (rel.get("body") or "")[:300]})
+                                    "tag": rel.get("tag", ""),
+                                    "url": rel.get("asset_url", ""),
+                                    "body": (rel.get("name") or "")[:300]})
                 except Exception as exc:
                     self.failed.emit(str(exc))
         self._worker = _W()

@@ -18,7 +18,7 @@
 #define AppName "Network Monitor"
 #define AppExe "NetworkMonitor4.exe"
 #define AppPublisher "dark-sina"
-#define AppUrl "https://github.com/dark-sina/network_monitoring"
+#define AppUrl "https://github.com/dark-sina/Network_MonitoringV4"
 #define RepoRoot ".."
 
 [Setup]
@@ -72,7 +72,8 @@ Name: "autostart"; Description: "Start {#AppName} when I sign in"; GroupDescript
 [Files]
 ; The whole PyInstaller one-folder build (exe + _internal).
 Source: "{#RepoRoot}\dist\NetworkMonitor4\*"; DestDir: "{app}"; \
-    Flags: ignoreversion recursesubdirs createallsubdirs
+    Flags: ignoreversion recursesubdirs createallsubdirs; \
+    Excludes: "netmon.log;netmon.log.*;netmon_history.db;automation_rules.json;custom_game_servers.json;netmon_settings.json;*.pyc;__pycache__"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -93,3 +94,12 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; \
 ; Only build/cache leftovers — never %APPDATA%\NetworkMonitor4 (settings,
 ; PIN hash, channels) or netmon_history.db: those are the user's data.
 Type: filesandordirs; Name: "{app}\_internal\PySide6\translations\.qm-tmp"
+Type: files; Name: "{app}\netmon.log"
+Type: files; Name: "{app}\netmon.log.1"
+Type: files; Name: "{app}\netmon.log.2"
+Type: files; Name: "{app}\netmon.log.3"
+Type: files; Name: "{app}\netmon_history.db"
+Type: files; Name: "{app}\automation_rules.json"
+Type: files; Name: "{app}\custom_game_servers.json"
+Type: files; Name: "{app}\netmon_settings.json"
+Type: filesandordirs; Name: "{app}"

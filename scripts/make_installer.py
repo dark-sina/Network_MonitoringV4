@@ -74,6 +74,32 @@ def main() -> int:
     elif not os.path.isfile(PYPROJECT_BUILD):
         raise SystemExit("dist/NetworkMonitor4 is missing — run without --skip-build")
 
+    # Remove runtime data the app may have written into the build dir so it is
+    # never shipped to users (logs, history DB, rules, settings).
+    build_dir = os.path.join(ROOT, "dist", "NetworkMonitor4")
+    for name in ("netmon.log", "netmon.log.1", "netmon.log.2", "netmon.log.3",
+                 "netmon_history.db", "automation_rules.json",
+                 "custom_game_servers.json", "netmon_settings.json"):
+        p = os.path.join(build_dir, name)
+        try:
+            if os.path.isfile(p):
+                os.remove(p)
+        except OSError:
+            pass
+    # Also strip any stray __pycache__ / .pyc under the build.
+    for dirpath, dirnames, filenames in os.walk(build_dir):
+        for d in list(dirnames):
+            if d == "__pycache__":
+                import shutil
+                shutil.rmtree(os.path.join(dirpath, d), ignore_errors=True)
+                dirnames.remove(d)
+        for f in filenames:
+            if f.endswith(".pyc"):
+                try:
+                    os.remove(os.path.join(dirpath, f))
+                except OSError:
+                    pass
+
     iscc = find_iscc()
     t0 = time.time()
     code = run([iscc, "/Qp", f"/DAppVer={ver}", ISS])

@@ -567,6 +567,28 @@ class GeoWorker(QThread):
                     "tz": d.get("timezone"), "isp": d.get("isp"),
                     "org": d.get("org"), "as": d.get("as"),
                     "rev": d.get("reverse"), "flags": []}
+        # ipwho.is schema (country, country_code, latitude, longitude,
+        # connection.{isp,org,asn}, timezone.{id})
+        if "ipwho" in url:
+            conn = d.get("connection") or {}
+            tz = d.get("timezone") or {}
+            tzv = tz.get("id") if isinstance(tz, dict) else tz
+            return {"ip": d.get("ip") or d.get("query"),
+                    "country": d.get("country"),
+                    "cc": d.get("country_code") or d.get("countryCode"),
+                    "city": d.get("city"),
+                    "region": d.get("region") or d.get("regionName"),
+                    "zip": d.get("postal") or d.get("zip"),
+                    "lat": d.get("latitude") or d.get("lat"),
+                    "lon": d.get("longitude") or d.get("lon"),
+                    "tz": tzv,
+                    "isp": conn.get("isp") or d.get("isp"),
+                    "org": conn.get("org") or d.get("org"),
+                    "as": (conn.get("asn") if conn.get("asn") is not None
+                           else d.get("as")),
+                    "rev": "",
+                    "flags": []}
+        # ipapi.co schema (country_name, latitude, longitude, org, asn)
         return {"ip": d.get("ip"), "country": d.get("country_name"),
                 "cc": d.get("country_code"), "city": d.get("city"),
                 "region": d.get("region"), "zip": d.get("postal"),

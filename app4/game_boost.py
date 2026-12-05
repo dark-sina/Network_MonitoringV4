@@ -238,6 +238,14 @@ def deprioritize_background() -> tuple[bool, str]:
             "game_whitelist", []) if row}
     except Exception:
         pass
+    # Prime CPU counters (first call returns 0.0), then sample again.
+    for p in psutil.process_iter(["name"]):
+        try:
+            p.cpu_percent(interval=None)
+        except Exception:
+            continue
+    import time as _t
+    _t.sleep(0.25)
     touched = 0
     for p in psutil.process_iter(["name", "exe", "pid"]):
         try:
@@ -245,7 +253,7 @@ def deprioritize_background() -> tuple[bool, str]:
             exe = (p.info.get("exe") or "").lower()
             if name in keep or exe in wl or exe in keep:
                 continue
-            cpu = p.cpu_percent(interval=None)  # 0 on first call — acceptable
+            cpu = p.cpu_percent(interval=None)
             if cpu < 5.0:
                 continue
             p.nice(getattr(psutil, "BELOW_NORMAL_PRIORITY_CLASS", 16384))
@@ -272,8 +280,9 @@ def set_bandwidth_limit(exe: str, kbps: int, direction: str = "both") -> tuple[b
     _run(["powershell", "-NoProfile", "-Command",
           f"Remove-NetQosPolicy -Name '{policy}' -ErrorAction SilentlyContinue"])
     ok, out = _run(["powershell", "-NoProfile", "-Command",
-                    f"New-NetQosPolicy -Name '{policy}' -AppPathName '{exe}' "
-                    f"-ThrottleRateActionBytesPerKB {kbps} "
+                    f"New-NetQosPolicy -Name '{policy}' "
+                    f"-AppPathNameMatchCondition '{exe}' "
+                    f"-ThrottleRateActionBitsPerSecond {int(kbps)*1000} "
                     f"-NetworkProfile All"])
     return (ok, f"{os.path.basename(exe)} → {kbps} Kbps" if ok else out[:100])
 
@@ -283,6 +292,63 @@ def clear_bandwidth_limit() -> tuple[bool, str]:
                   "Remove-NetQosPolicy -Name 'NetMon_AppThrottle' "
                   "-ErrorAction SilentlyContinue"])
     return (True, "bandwidth limit cleared")
+
+
+# ─── Network priority (QoS 802.1p) ───────────────────────────────────────
+def enable_network_priority(exe: str) -> tuple[bool, str]:
+    """Give the game's outbound traffic 802.1p priority 7."""
+    if os.name != "nt":
+        return False, "windows only"
+    if not is_admin():
+        return False, "admin required"
+    policy = "NetMon_GamePrio"
+    _run(["powershell", "-NoProfile", "-Command",
+          f"Remove-NetQosPolicy -Name '{policy}' -ErrorAction SilentlyContinue"])
+    ok, out = _run(["powershell", "-NoProfile", "-Command",
+                    f"New-NetQosPolicy -Name '{policy}' "
+                    f"-AppPathNameMatchCondition '{exe}' "
+                    f"-PriorityValue8021Action 7 -NetworkProfile All"])
+    return (ok, f"network priority 7 → {os.path.basename(exe)}" if ok else out[:100])
+
+
+def disable_network_priority() -> tuple[bool, str]:
+    ok, _ = _run(["powershell", "-NoProfile", "-Command",
+                  "Remove-NetQosPolicy -Name 'NetMon_GamePrio' "
+                  "-ErrorAction SilentlyContinue"])
+    return (True, "network priority cleared")
+
+
+# ─── Pause / resume safe services ─────────────────────────────────────────
+def _service_status(name: str) -> str:
+    _, out = _run(["powershell", "-NoProfile", "-Command",
+                   f"(Get-Service -Name '{name}' -ErrorAction SilentlyContinue).Status"])
+    return (out or "").strip()
+
+
+def pause_services() -> tuple[bool, list[str]]:
+    """Stop the safe-to-pause services that are currently running."""
+    if os.name != "nt":
+        return False, []
+    stopped: list[str] = []
+    for svc in PAUSABLE_SERVICES:
+        if _service_status(svc) == "Running":
+            _run(["powershell", "-NoProfile", "-Command",
+                  f"Stop-Service -Name '{svc}' -Force -ErrorAction SilentlyContinue"])
+            if _service_status(svc) != "Running":
+                stopped.append(svc)
+    return (len(stopped) > 0, stopped)
+
+
+def resume_services(services: list[str] | None = None) -> tuple[bool, str]:
+    targets = services if services else list(PAUSABLE_SERVICES)
+    started = 0
+    for svc in targets:
+        if _service_status(svc) != "Running":
+            ok, _ = _run(["powershell", "-NoProfile", "-Command",
+                          f"Start-Service -Name '{svc}' -ErrorAction SilentlyContinue"])
+            if ok or _service_status(svc) == "Running":
+                started += 1
+    return (started > 0, f"{started} services resumed")
 
 
 # ─── Full bundle ────────────────────────────────────────────────────────────
