@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>نظارتگر شبکه — پنل راه دور</title>
+<style>
+:root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--tx:#e8eefc;--mut:#8fa3c8;
+--ac:#4da3ff;--ok:#3ecf8e;--warn:#ffb454;--bad:#ff6b6b;--line:#2a3550}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.6 "Segoe UI",Vazirmatn,Tahoma,sans-serif;padding:12px;max-width:860px;margin:auto}
+h1{font-size:19px}h2{font-size:16px;margin-bottom:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.mut{color:var(--mut);font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+input,select{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:9px;padding:9px 11px;font:inherit;min-width:0;flex:1}
+button{background:var(--card2);border:1px solid var(--line);color:var(--tx);border-radius:9px;padding:8px 14px;font:inherit;cursor:pointer}
+button:active{transform:scale(.97)}
+.pri{background:var(--ac);border-color:var(--ac);color:#06122b;font-weight:700}
+.dang{background:var(--bad);border-color:var(--bad);color:#26060a;font-weight:700}
+.warn{background:var(--warn);border-color:var(--warn);color:#2b1c00;font-weight:700}
+.bar{height:9px;background:var(--card2);border-radius:6px;overflow:hidden;margin:4px 0 10px}
+.bar>i{display:block;height:100%;background:var(--ac);width:0;transition:width .5s}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:600}
+details{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--card)}
+details>summary{padding:11px 14px;cursor:pointer;font-weight:700;list-style:none}
+details>summary::before{content:"◂ ";color:var(--mut)}
+details[open]>summary::before{content:"▾ "}
+details>div{padding:4px 14px 14px}
+#login{max-width:340px;margin:15vh auto;text-align:center}
+#login input{width:100%;margin:12px 0;text-align:center;font-size:22px;letter-spacing:6px}
+.badge{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;background:var(--card2);border:1px solid var(--line)}
+.on{color:var(--ok)} .off{color:var(--mut)}
+.err{color:var(--bad);font-size:13px;margin-top:6px;min-height:18px}
+.pill{padding:3px 10px;border-radius:99px;font-size:12px}
+.kv{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0;font-size:14px}
+canvas{width:100%;height:110px;background:var(--card2);border-radius:9px}
+ul.list{list-style:none;font-size:13px;max-height:260px;overflow:auto}
+ul.list li{padding:2px 0;border-bottom:1px dashed var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>📡 پنل راه دور</h1>
+  <button id="logoutBtn" class="mut" style="display:none">خروج ⏻</button>
+</div>
+
+<!-- ══ login ══ -->
+<div id="login" class="card" style="display:none">
+  <h2>🔐 ورود</h2>
+  <p class="mut">کد ورود (PIN) را که در برنامهٔ دسکتاپ تنظیم کرده‌اید وارد کنید.</p>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+  <button id="loginBtn" class="pri" style="width:100%">ورود</button>
+  <div id="loginErr" class="err"></div>
+</div>
+
+<!-- ══ panel ══ -->
+<div id="panel" style="display:none">
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b id="host">—</b> <span class="badge" id="ver">v?</span></div>
+      <div class="mut" id="upt">—</div>
+    </div>
+    <div class="grid" style="margin-top:10px">
+      <div><span class="mut">پردازنده</span><b id="cpu">—</b><div class="bar"><i id="cpuB"></i></div></div>
+      <div><span class="mut">حافظه</span><b id="ram">—</b><div class="bar"><i id="ramB"></i></div></div>
+      <div><span class="mut">↓ دانلود</span><b id="dl">—</b></div>
+      <div><span class="mut">↑ آپلود</span><b id="ul">—</b></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="engBtn" class="pri">⏸ توقف مانیتورینگ</button>
+      <span id="engStat" class="badge off">—</span>
+    </div>
+  </div>
+
+  <details open><summary>🖥 سیستم و برق</summary><div>
+    <div id="sysBox" class="mut">…</div>
+    <div class="row" style="margin-top:10px">
+      <button onclick="power('lock',this)">🔒 قفل</button>
+      <button onclick="power('sleep',this)">🌙 خواب</button>
+      <button onclick="power('restart',this)">🔁 ری‌استارت</button>
+      <button class="dang" onclick="power('shutdown',this)">⏻ خاموش</button>
+      <button onclick="power('cancel',this)">لغو خاموشی</button>
+    </div>
+  </div></details>
+
+  <details open><summary>🌐 ابزار شبکه</summary><div>
+    <div class="row"><input id="pingHost" placeholder="هاست (مثلاً 8.8.8.8)"><input id="pingN" type="number" value="4" style="max-width:70px"><button class="pri" onclick="doPing()">Ping</button></div>
+    <div id="pingOut" class="mut" style="margin-top:6px"></div>
+    <hr style="border-color:var(--line);margin:10px 0">
+    <div class="row"><input id="geoHost" placeholder="IP برای GeoIP (خالی = خودم)"><button onclick="doGeo()">📍 مکان</button><button onclick="doSpeed()">⚡ تست سرعت</button></div>
+    <div id="geoOut" class="mut" style="margin-top:6px"></div>
+  </div></details>
+
+  <details><summary>🛰 اسکن شبکه و پورت</summary><div>
+    <div class="row"><input id="ipCidr" placeholder="مثلاً 192.168.1.0/24"><button class="pri" onclick="doIpScan()">اسکن شبکه</button></div>
+    <div id="ipOut" class="mut" style="margin-top:6px;max-height:200px;overflow:auto"></div>
+    <hr style="border-color:var(--line);margin:10px 0">
+    <div class="row"><input id="psHost" placeholder="هاست"><input id="psPorts" placeholder="پورت‌ها (1-1024)"><button onclick="doPortScan()">اسکن پورت</button></div>
+    <div id="psOut" class="mut" style="margin-top:6px;max-height:160px;overflow:auto"></div>
+  </div></details>
+
+  <details><summary>⚙ پروسه‌ها</summary><div>
+    <div class="row"><input id="procF" placeholder="فیلتر نام یا PID"><button onclick="loadProcs()">↻</button></div>
+    <div id="procOut" style="margin-top:8px;overflow:auto"></div>
+  </div></details>
+
+  <details><summary>🔌 اتصال‌ها</summary><div>
+    <button onclick="loadConns()">↻ بارگیری</button>
+    <div id="connOut" style="margin-top:8px;overflow:auto;max-height:300px"></div>
+  </div></details>
+
+  <details><summary>🧭 DNS</summary><div>
+    <div id="dnsBox" class="mut">…</div>
+    <div class="row" style="margin-top:8px"><button onclick="dnsAct('flush')">🧹 Flush</button><button onclick="showSetDns()">✏️ تنظیم</button></div>
+    <div id="dnsSet" style="display:none;margin-top:8px">
+      <div class="row"><select id="dnsAd"></select></div>
+      <div class="row" style="margin-top:6px"><input id="dnsP" placeholder="Primary (مثلاً 178.22.122.100)"><input id="dnsS" placeholder="Secondary"></div>
+      <div class="row" style="margin-top:6px"><button class="pri" onclick="dnsAct('set')">اعمال</button><button onclick="dnsAct('reset')">بازگشت به خودکار</button></div>
+    </div>
+  </div></details>
+
+  <details><summary>📶 وای‌فای</summary><div>
+    <div class="row"><button onclick="loadWifi()">↻ شبکه‌ها</button><button onclick="wifiAct('disconnect')">قطع اتصال</button></div>
+    <div id="wifiOut" style="margin-top:8px;max-height:260px;overflow:auto"></div>
+  </div></details>
+
+  <details><summary>🎮 بوست بازی</summary><div>
+    <div class="row"><input id="boostExe" placeholder="نام فایل بازی (Cyberpunk2077.exe)"><button class="pri" onclick="boost('full')">بوست کامل</button></div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="boost('trim')">🧹 آزادسازی RAM</button>
+      <button onclick="boost('throttle')">محدودکردن پس‌زمینه</button>
+      <button onclick="boost('power')">برق High</button>
+      <button onclick="boost('power',true)">برق Ultimate</button>
+    </div>
+    <div id="boostOut" class="mut" style="margin-top:6px"></div>
+  </div></details>
+
+  <details><summary>🛡 فایروال</summary><div>
+    <div class="row"><button onclick="fwStealth(true)">استلت On</button><button onclick="fwStealth(false)">استلت Off</button><button onclick="loadFw()">↻ قوانین</button></div>
+    <div id="fwOut" style="margin-top:8px;max-height:220px;overflow:auto"></div>
+  </div></details>
+
+  <details><summary>📈 تاریخچهٔ پهنای‌باند (۶ ساعت)</summary><div>
+    <canvas id="hist" width="760" height="110"></canvas>
+    <div class="row" style="margin-top:6px"><button onclick="loadHist()">↻</button><span class="mut" id="histInfo"></span></div>
+  </div></details>
+
+  <details><summary>🔔 اعلان‌ها و لاگ</summary><div>
+    <b class="mut">اعلان‌های برنامه</b>
+    <ul class="list" id="notifOut"></ul>
+    <b class="mut" style="display:block;margin-top:8px">لاگ سیستم</b>
+    <ul class="list" id="logOut"></ul>
+  </div></details>
+
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let engOn=false;
+
+function fmtU(s){s|=0;const d=s/86400|0,h=s%86400/3600|0,m=s%3600/60|0;
+return d?`${d} روز و ${h} ساعت`:h?`${h} ساعت و ${m} دقیقه`:`${m} دقیقه`}
+function mb(v){return v>=1?v.toFixed(1)+' Mbps':(v*1000).toFixed(0)+' Kbps'}
+
+async function api(path,body,method){
+  const opt={method:method||(body?'POST':'GET'),headers:{},
+             credentials:'same-origin'};
+  if(body){opt.headers['Content-Type']='application/json';opt.headers['X-NM4']='1';
+           opt.body=JSON.stringify(body)}
+  const r=await fetch(path,opt);
+  let j={};try{j=await r.json()}catch(e){}
+  if(r.status===401&&path!=='/api/login'){showLogin()}
+  return {status:r.status,j};
+}
+
+/* ── auth ── */
+function showLogin(){$('login').style.display='block';$('panel').style.display='none';
+                     $('logoutBtn').style.display='none'}
+function showPanel(){$('login').style.display='none';$('panel').style.display='block';
+                     $('logoutBtn').style.display='inline-block';boot()}
+$('loginBtn').onclick=async()=>{
+  const {status,j}=await api('/api/login',{pin:$('pin').value});
+  if(status===200){showPanel()}else{$('loginErr').textContent=
+    j.error==='pin_not_set'?'اول در برنامهٔ دسکتاپ کد ورود را تنظیم کن':
+    j.error==='wrong pin'?'کد اشتباه است':(j.error||'خطا')}}
+$('pin').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
+$('logoutBtn').onclick=async()=>{await api('/api/logout',{});showLogin()};
+
+/* ── boot / overview ── */
+async function boot(){
+  const {j}=await api('/api/session');
+  if(j&&j.auth){$('host').textContent='🖥 '+j.hostname;$('ver').textContent='v'+j.version}
+  refresh();loadSys();loadNotif();loadHist();
+}
+async function refresh(){
+  const {j}=await api('/api/overview');if(!j||j.error)return;
+  $('cpu').textContent=j.cpu.toFixed(0)+'%';$('cpuB').style.width=j.cpu+'%';
+  $('ram').textContent=j.ram.toFixed(0)+'%  ('+j.ram_used_gb+'/'+j.ram_total_gb+'GB)';
+  $('ramB').style.width=j.ram+'%';
+  $('dl').textContent=mb(j.dl);$('ul').textContent=mb(j.ul);
+  $('upt').textContent='⏱ '+fmtU(j.uptime_s);
+  engOn=j.engine_running;
+  $('engStat').textContent=engOn?'مانیتور فعال':'متوقف';
+  $('engStat').className='badge '+(engOn?'on':'off');
+  $('engBtn').textContent=engOn?'⏸ توقف مانیتورینگ':'▶ شروع مانیتورینگ';
+}
+$('engBtn').onclick=async()=>{await api('/api/engine',{action:engOn?'stop':'start'});setTimeout(refresh,600)};
+setInterval(()=>{if($('panel').style.display!=='none')refresh()},4000);
+
+/* ── system & power ── */
+async function loadSys(){
+  const {j}=await api('/api/system');if(!j||j.error)return;
+  $('sysBox').innerHTML=[
+    ['سیستم‌عامل',j.os],['هستهٔ CPU',j.cpu_count],
+    ['کل حافظه',j.ram_total_gb+' GB'],
+    ['دیسک',j.disk_free_gb+' آزاد از '+j.disk_total_gb+' GB'],
+    ['روشن از',j.boot],
+    ['اجرا با ادمین',j.is_admin?'✅ بله':'❌ خیر']
+  ].map(r=>`<div class="kv"><span class="mut">${r[0]}</span><b>${r[1]}</b></div>`).join('');
+}
+async function power(a,btn){
+  if(a==='shutdown'&&!confirm('مطمئنی رایانه خاموش شود؟'))return;
+  if(a==='restart'&&!confirm('مطمئنی رایانه ری‌استارت شود؟'))return;
+  btn.disabled=true;const {j}=await api('/api/power',{action:a});btn.disabled=false;
+  alert(j.ok?'دستور ارسال شد ✅':('خطا: '+(j.error||'?')));
+}
+
+/* ── network tools ── */
+async function doPing(){
+  $('pingOut').textContent='…';
+  const {j}=await api('/api/ping',{host:$('pingHost').value,count:+$('pingN').value});
+  if(j.error){$('pingOut').textContent='❌ '+j.error;return}
+  const lines=j.results.map(r=>r.ok?`✔ ${r.ms} ms`:'✘ timeout');
+  $('pingOut').innerHTML=`${lines.join(' · ')}<br><b>میانگین ${j.avg?j.avg+' ms':'—'} · اتلاف ${j.loss_pct}%</b>`;
+}
+async function doGeo(){
+  $('geoOut').textContent='…';
+  const {j}=await api('/api/geoip',{host:$('geoHost').value});
+  if(j.error){$('geoOut').textContent='❌ '+j.error;return}
+  $('geoOut').innerHTML=`<b>${j.query}</b> — ${j.country} / ${j.city} · ISP: ${j.isp} · <span class="mut">lat ${j.lat}, lon ${j.lon}</span>`;
+}
+async function doSpeed(){
+  $('geoOut').textContent='⏳ در حال تست (~۸MB دانلود)…';
+  const {j}=await api('/api/speedtest',{});
+  $('geoOut').innerHTML=j.error?'❌ '+j.error:
+   `⚡ <b>${j.mbps} Mbps</b> · ${j.mb_down} MB · تأخیر ${j.latency_ms??'?'} ms`;
+}
+async function doIpScan(){
+  $('ipOut').textContent='⏳ در حال اسکن… تا یک دقیقه';
+  const {j}=await api('/api/ipscan',{cidr:$('ipCidr').value});
+  $('ipOut').innerHTML=j.error?'❌ '+j.error:
+   `<b>${j.count} میزبان زنده</b><br>`+j.hosts.map(h=>
+   `• <b>${h.ip}</b> ${h.hostname||''} <span class="mut">${h.rtt?h.rtt+'ms':''}</span>`).join('<br>');
+}
+async function doPortScan(){
+  $('psOut').textContent='⏳ در حال اسکن…';
+  const {j}=await api('/api/portscan',{host:$('psHost').value,ports:$('psPorts').value});
+  $('psOut').innerHTML=j.error?'❌ '+j.error:
+   `<b>${j.count} پورت باز</b><br>`+j.open.map(o=>
+   `• ${o.port}/tcp ${o.banner?('<span class="mut">'+o.banner+'</span>'):''}`).join('<br>');
+}
+
+/* ── processes / connections ── */
+async function loadProcs(){
+  $('procOut').innerHTML='<span class="mut">…</span>';
+  const {j}=await api('/api/processes?sort=cpu&limit=40&filter='+encodeURIComponent($('procF').value));
+  if(j.error){$('procOut').textContent='❌ '+j.error;return}
+  $('procOut').innerHTML='<table><tr><th>PID</th><th>نام</th><th>CPU%</th><th>RAM%</th><th></th></tr>'+
+   j.rows.map(r=>`<tr><td>${r.pid}</td><td>${r.name}</td><td>${r.cpu}</td><td>${r.ram}</td>`+
+   `<td><button onclick="killP(${r.pid})">✕</button></td></tr>`).join('')+'</table>';
+}
+async function killP(pid){
+  if(!confirm('پروسهٔ '+pid+' کشته شود؟'))return;
+  const {j}=await api('/api/kill',{pid});if(j.error)alert('❌ '+j.error);
+  loadProcs();
+}
+async function loadConns(){
+  $('connOut').innerHTML='<span class="mut">…</span>';
+  const {j}=await api('/api/connections');
+  if(j.error){$('connOut').textContent='❌ '+j.error;return}
+  $('connOut').innerHTML='<table><tr><th>لوکال</th><th>ریموت</th><th>وضعیت</th><th>پروسه</th></tr>'+
+   j.rows.slice(0,120).map(r=>`<tr><td>${r.local}</td><td>${r.remote}</td><td>${r.status}</td><td>${r.name}</td></tr>`).join('')+'</table>';
+}
+
+/* ── dns / wifi / boost / firewall ── */
+async function loadDns(){
+  const {j}=await api('/api/dns');if(j.error){$('dnsBox').textContent='❌ '+j.error;return}
+  $('dnsBox').innerHTML=[
+   ['اداپتور فعال',j.current.adapter||'—'],
+   ['DNS فعلی',(j.current.servers||[]).join(' , ')||'خودکار'],
+   ['اجرا با ادمین',j.is_admin?'✅':'❌ (برای تغییر لازم است)']
+  ].map(r=>`<div class="kv"><span class="mut">${r[0]}</span><b>${r[1]}</b></div>`).join('');
+  const sel=$('dnsAd');sel.innerHTML='';
+  (j.adapters||[]).forEach(a=>sel.add(new Option(a,a)));
+}
+async function dnsAct(a){
+  const body={action:a,adapter:$('dnsAd').value,primary:$('dnsP').value,secondary:$('dnsS').value};
+  const {j}=await api('/api/dns',body);alert(j.ok?'✅ '+(j.message||'انجام شد'):'❌ '+(j.error||j.message));
+  loadDns();
+}
+function showSetDns(){$('dnsSet').style.display='block';loadDns()}
+async function loadWifi(){
+  const {j}=await api('/api/wifi');if(j.error){$('wifiOut').textContent='❌ '+j.error;return}
+  $('wifiOut').innerHTML='<table><tr><th>SSID</th><th>سیگنال</th><th>کانال</th><th></th></tr>'+
+   (j.networks||[]).map(n=>`<tr><td><b>${n.ssid}</b>${n.connected?' <span class="pill on">وصل</span>':''}</td>`+
+    `<td>${n.signal_pct??''}%</td><td>${n.channel??''}</td>`+
+    `<td><button onclick="wifiConn('${n.ssid.replace(/'/g,"\\'")}')">وصل</button></td></tr>`).join('')+'</table>';
+}
+function wifiConn(ssid){api('/api/wifi',{action:'connect',ssid}).then(()=>alert('دستور وصل ارسال شد'))}
+function wifiAct(a){api('/api/wifi',{action:a}).then(()=>alert('انجام شد'))}
+async function boost(a,ult){
+  const body={action:a,exe:$('boostExe').value,tier:ult?'ultimate':'high'};
+  const {j}=await api('/api/boost',body);
+  $('boostOut').innerHTML=j.error?'❌ '+j.error:'✅ '+(j.message||'انجام شد');
+}
+async function fwStealth(on){
+  const {j}=await api('/api/firewall',{action:'stealth',on});
+  alert(j.ok?'✅ '+(j.message||''):'❌ '+(j.error||j.message));loadFw();
+}
+async function loadFw(){
+  const {j}=await api('/api/firewall');if(j.error){$('fwOut').textContent='❌ '+j.error;return}
+  $('fwOut').innerHTML='<table><tr><th>نام</th><th>وضعیت</th><th>جهت</th></tr>'+
+   (j.rules||[]).map(r=>`<tr><td>${r.name}</td><td>${r.enabled?'فعال':'خاموش'}</td><td>${r.direction||''}</td></tr>`).join('')+'</table>';
+}
+
+/* ── history chart ── */
+async function loadHist(){
+  const {j}=await api('/api/history?seconds=21600');
+  if(j.error||!(j.rows||[]).length){$('histInfo').textContent='داده‌ای نیست';return}
+  const c=$('hist'),ctx=c.getContext('2d'),rows=j.rows;
+  const mx=Math.max(1e4,...rows.map(r=>Math.max(r.dl,r.ul)));
+  ctx.clearRect(0,0,c.width,c.height);
+  const draw=(key,col)=>{ctx.strokeStyle=col;ctx.lineWidth=1.6;ctx.beginPath();
+    rows.forEach((r,i)=>{const x=i/(rows.length-1||1)*c.width;
+      const y=c.height-(r[key]/mx)*(c.height-8)-4;
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke()};
+  draw('dl','#4da3ff');draw('ul','#3ecf8e');
+  $('histInfo').textContent=`${rows.length} نمونه · اوج ${(mx/1e6).toFixed(2)} MB/s`;
+}
+
+/* ── notifications & logs ── */
+async function loadNotif(){
+  const [{j:nn},{j:ll}]=await Promise.all([api('/api/notifications'),api('/api/logs?lines=120')]);
+  $('notifOut').innerHTML=(nn.lines||[]).map(l=>`<li>${l}</li>`).join('')||'<li class="mut">—</li>';
+  $('logOut').innerHTML=(ll.lines||[]).map(l=>`<li>${l}</li>`).join('')||'<li class="mut">—</li>';
+}
+
+/* ── init ── */
+(async()=>{
+  const {status}=await api('/api/session');
+  if(status===200){showPanel()}else{showLogin()}
+})();
+</script>
+</body>
+</html>

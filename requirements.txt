@@ -1,0 +1,14 @@
+# Network Monitor — runtime dependencies.
+# Verified against Python 3.13 on Windows; install with:
+#     pip install -r requirements.txt
+# Run with administrator/root rights: the app re-launches itself elevated for
+# raw-ICMP pings and firewall/QoS operations (see netmon/admin.py).
+
+customtkinter>=5.2.2
+matplotlib>=3.10
+psutil>=7.0
+
+# Optional: system-tray icon. Without these the app still runs, it just starts
+# without a tray icon (netmon/_base.py sets _TRAY_AVAILABLE = False).
+pystray>=0.19
+Pillow>=10.0

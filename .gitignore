@@ -1,0 +1,36 @@
+# ── Python environments / caches ───────────────────────────────────────
+.venv/
+.venv.old/
+.venv.new/
+__pycache__/
+*.pyc
+*.pyo
+
+# ── Runtime state written by the app itself ────────────────────────────
+# Settings hold the remote-panel PIN hash and window geometry: per-machine
+# user state, never source.
+app4/netmon_settings4.json
+netmon/netmon_settings.json
+netmon/netmon_history.db
+netmon/netmon_fw_rules.json
+*.log
+*.csv
+*.lock
+netmon_v4.lock
+
+# ── Build output ───────────────────────────────────────────────────────
+dist/
+build/
+*.pyd.bak
+
+# ── Dev leftovers / screenshots ────────────────────────────────────────
+_v4_*.png
+.backup/
+
+# ── Editor / tooling ───────────────────────────────────────────────────
+__pycache__/
+.freebuff/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

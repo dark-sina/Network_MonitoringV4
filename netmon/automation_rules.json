@@ -1,0 +1,199 @@
+{
+  "profiles": [
+    {
+      "id": "gaming_boost",
+      "name": "Gaming Boost",
+      "description": "High performance power plan + gaming DNS + RAM trim",
+      "actions": [
+        {
+          "type": "power_plan",
+          "plan": "High Performance"
+        },
+        {
+          "type": "set_dns",
+          "primary": "1.1.1.1",
+          "secondary": "1.0.0.1"
+        },
+        {
+          "type": "ram_trim"
+        }
+      ],
+      "revert_actions": [
+        {
+          "type": "power_plan",
+          "plan": "Balanced"
+        }
+      ]
+    },
+    {
+      "id": "iran_gaming",
+      "name": "Iran Gaming DNS",
+      "description": "Switch to Iran anti-sanction gaming DNS servers",
+      "actions": [
+        {
+          "type": "set_dns",
+          "primary": "10.202.10.10",
+          "secondary": "10.202.10.11"
+        }
+      ],
+      "revert_actions": [
+        {
+          "type": "set_dns",
+          "primary": "1.1.1.1",
+          "secondary": "1.0.0.1"
+        }
+      ]
+    },
+    {
+      "id": "block_risky_ports",
+      "name": "Block Risky Ports",
+      "description": "Block common attack ports (445 SMB, 3389 RDP, 4444) outbound",
+      "actions": [
+        {
+          "type": "fw_add_rule",
+          "rule_name": "NetMon_Block_445",
+          "port": "445",
+          "protocol": "tcp",
+          "direction": "out",
+          "action": "block"
+        },
+        {
+          "type": "fw_add_rule",
+          "rule_name": "NetMon_Block_3389",
+          "port": "3389",
+          "protocol": "tcp",
+          "direction": "out",
+          "action": "block"
+        },
+        {
+          "type": "fw_add_rule",
+          "rule_name": "NetMon_Block_4444",
+          "port": "4444",
+          "protocol": "tcp",
+          "direction": "out",
+          "action": "block"
+        }
+      ],
+      "revert_actions": [
+        {
+          "type": "fw_remove_rule",
+          "rule_name": "NetMon_Block_445"
+        },
+        {
+          "type": "fw_remove_rule",
+          "rule_name": "NetMon_Block_3389"
+        },
+        {
+          "type": "fw_remove_rule",
+          "rule_name": "NetMon_Block_4444"
+        }
+      ]
+    },
+    {
+      "id": "gaming_firewall",
+      "name": "Gaming Firewall",
+      "description": "Block non-gaming traffic ports while gaming",
+      "actions": [
+        {
+          "type": "fw_add_rule",
+          "rule_name": "NetMon_Block_25",
+          "port": "25",
+          "protocol": "tcp",
+          "direction": "out",
+          "action": "block"
+        },
+        {
+          "type": "fw_add_rule",
+          "rule_name": "NetMon_Block_110",
+          "port": "110",
+          "protocol": "tcp",
+          "direction": "out",
+          "action": "block"
+        },
+        {
+          "type": "fw_add_rule",
+          "rule_name": "NetMon_Block_143",
+          "port": "143",
+          "protocol": "tcp",
+          "direction": "out",
+          "action": "block"
+        }
+      ],
+      "revert_actions": [
+        {
+          "type": "fw_remove_rule",
+          "rule_name": "NetMon_Block_25"
+        },
+        {
+          "type": "fw_remove_rule",
+          "rule_name": "NetMon_Block_110"
+        },
+        {
+          "type": "fw_remove_rule",
+          "rule_name": "NetMon_Block_143"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "high_ping_alert",
+      "name": "High Ping Alert",
+      "enabled": false,
+      "trigger": {
+        "type": "ping_above",
+        "host": "1.1.1.1",
+        "threshold_ms": 120,
+        "hold_sec": 15
+      },
+      "actions": [
+        {
+          "type": "notify",
+          "message": "High ping detected on {host} ({ping_ms} ms)"
+        }
+      ]
+    },
+    {
+      "id": "high_ping_gaming_dns",
+      "name": "High Ping → Gaming DNS",
+      "enabled": false,
+      "trigger": {
+        "type": "ping_above",
+        "host": "8.8.8.8",
+        "threshold_ms": 150,
+        "hold_sec": 20
+      },
+      "actions": [
+        {
+          "type": "activate_profile",
+          "profile_id": "iran_gaming"
+        }
+      ]
+    },
+    {
+      "id": "block_port_on_schedule",
+      "name": "Block Port at Night",
+      "enabled": false,
+      "trigger": {
+        "type": "time_range",
+        "start": "23:00",
+        "end": "06:00"
+      },
+      "actions": [
+        {
+          "type": "fw_add_rule",
+          "rule_name": "NetMon_NightBlock_3389",
+          "port": "3389",
+          "protocol": "tcp",
+          "direction": "in",
+          "action": "block"
+        },
+        {
+          "type": "notify",
+          "message": "Night firewall rule activated: RDP port 3389 blocked"
+        }
+      ],
+      "cooldown_sec": 3600
+    }
+  ]
+}
