@@ -1,0 +1,45 @@
+name: tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    # The app is Windows-only (Win32 APIs, netsh, PowerShell probes).
+    runs-on: windows-latest
+    env:
+      # Qt needs a platform plugin even for the headless window check.
+      QT_QPA_PLATFORM: offscreen
+      # Keep Qt from spamming the log with DPI warnings on the runner.
+      QT_LOGGING_RULES: "*.debug=false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          # 3.14 matches the wheels the project was developed against;
+          # bump together with requirements.txt.
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Compile everything
+        run: python -m compileall -q app4 netmon network_monitor4.py tests scripts
+
+      - name: Unit tests
+        run: |
+          python tests/test_app4.py
+          python tests/test_security_audit.py
+          python tests/test_updater.py
+          python tests/test_helpers.py
+          python tests/test_netusage.py
+
+      - name: Headless UI regression check
+        run: python scripts/_check_language_switch.py

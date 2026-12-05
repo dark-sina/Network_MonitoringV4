@@ -1,14 +1,14 @@
 """app4.settings — atomic JSON settings for the V4 app.
 
 User state (window geometry, notification channels, the remote-panel PIN
-hash) lives in the per-user profile, NOT in the source/install folder:
+hash) always lives in the per-user profile:
 
-* running from source  → %APPDATA%\\NetworkMonitor4\\netmon_settings4.json
-* frozen (PyInstaller) → beside the executable, so a portable build stays
-  self-contained
+    %APPDATA%\\NetworkMonitor4\\netmon_settings4.json
 
-An existing ``netmon_settings4.json`` next to the code is migrated on first
-load, so nobody loses their PIN, channels or window size.
+That holds for a source checkout and for the packaged exe alike, so both see
+the same settings and an install/upgrade can never wipe them. An existing
+``netmon_settings4.json`` next to the code or next to the executable is
+migrated on first load, so nobody loses their PIN, channels or window size.
 """
 
 import json
@@ -57,20 +57,20 @@ def _user_dir() -> str:
 
 
 def _settings_path() -> str:
-    if getattr(sys, "frozen", False):
-        return os.path.join(os.path.dirname(sys.executable), SETTINGS_NAME)
     return os.path.join(_user_dir(), SETTINGS_NAME)
 
 
 def _legacy_paths() -> list[str]:
     """Where older builds kept the file — checked once for migration."""
-    base = _code_dir()
-    paths = [os.path.join(base, SETTINGS_NAME)]
+    paths: list[str] = []
     try:
         if getattr(sys, "frozen", False):
-            paths.append(os.path.join(os.path.dirname(sys.executable), SETTINGS_NAME))
+            exe_dir = os.path.dirname(sys.executable)
+            paths.append(os.path.join(exe_dir, SETTINGS_NAME))
+            paths.append(os.path.join(exe_dir, "_internal", SETTINGS_NAME))
     except Exception:
         pass
+    paths.append(os.path.join(_code_dir(), SETTINGS_NAME))
     return paths
 
 

@@ -58,11 +58,13 @@ network access” in Settings to reach it from a phone on the same Wi-Fi.
 
 ## Settings and data
 
-Running from source, user state lives in
-`%APPDATA%\NetworkMonitor4\netmon_settings4.json` (window geometry, notification
-channels, remote-panel PIN hash). An older `app4/netmon_settings4.json` is
-migrated automatically on first load. Bandwidth history is the shared SQLite DB
-at `netmon/netmon_history.db`; the log is `netmon/netmon.log`.
+User state always lives in `%APPDATA%\NetworkMonitor4\netmon_settings4.json`
+(window geometry, notification channels, remote-panel PIN hash) — both for a
+source checkout and for the packaged exe, so the two see the same settings.
+Older files next to the code or next to the exe are migrated automatically on
+first load. Bandwidth history is the shared SQLite DB at
+`netmon/netmon_history.db`; the log is `netmon/netmon.log` (beside the exe when
+frozen).
 
 ## Tests
 
