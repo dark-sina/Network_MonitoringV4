@@ -46,3 +46,6 @@ jobs:
 
       - name: No page overflows its viewport
         run: python scripts/_check_layout.py 1280 860
+
+      - name: Restricted mode disables admin actions
+        run: python scripts/_check_layout.py 1280 860 restricted
