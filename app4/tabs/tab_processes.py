@@ -190,7 +190,8 @@ class ProcessesTab(QWidget):
         mask = "0" * total
         spec, ok = QMessageBox.getText(
             self, t("proc_affinity"),
-            f"{t('proc_affinity_hint')} (0-{total - 1}, مثال: 0,2-3)",
+            f"{t('proc_affinity_hint')} (0-{total - 1}, "
+            f"{t('proc_affinity_eg')})",
             text=",".join(str(c) for c in cur))
         if not ok:
             return
