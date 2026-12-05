@@ -41,14 +41,20 @@ netmon/                  legacy v3 package
   icmp.py, history_db.py, win_boost.py, net_info.py, data_tables.py,
   updater.py, admin.py, firewall.py
                          still used by v4 as a library
-  app.py, ui_scaffold.py, ui_theme.py, lifecycle.py, tabs/
-                         the old Tk UI — no entry point, not reachable
+  _legacy/               retired v3 Tk UI (app.py, ui_scaffold, lifecycle, tabs/)
+  tabs/security_audit.py the security-audit core, still imported by v4
+  ui_theme.py, globals.py, help_texts.py
+                         shared plumbing for the modules above
 scripts/                 dev probes and one-off checks (not part of the app)
 tests/                   unit tests (no GUI required)
 ```
 
-**Do not add features to `netmon/tabs/`** — that UI is retired. New work goes in
-`app4/tabs/`. The `netmon` helpers listed above are still live and imported.
+**Do not add features to `netmon/_legacy/`** — that UI is retired and is never
+constructed. New work goes in `app4/tabs/`. The `netmon` helpers listed above
+are still live and imported.
+
+The phone panel listens on `127.0.0.1` (loopback) by default; tick “Allow
+network access” in Settings to reach it from a phone on the same Wi-Fi.
 
 ## Settings and data
 
@@ -64,10 +70,15 @@ at `netmon/netmon_history.db`; the log is `netmon/netmon.log`.
 .venv\Scripts\python.exe tests\test_app4.py
 .venv\Scripts\python.exe tests\test_security_audit.py
 .venv\Scripts\python.exe tests\test_updater.py
+.venv\Scripts\python.exe tests\test_helpers.py
+.venv\Scripts\python.exe scripts\_check_language_switch.py   # headless UI check
 ```
 
-They cover strings/theme/settings/notifier/engine helpers and the web panel's
-auth, CSRF and DNS-rebinding guards. No test opens a window.
+They cover strings/theme/settings/notifier/engine helpers, the web panel's auth,
+CSRF, DNS-rebinding and logout guards, security-audit scoring, port parsing and
+byte/rate formatting. `_check_language_switch.py` builds the real window
+offscreen and asserts the dashboard survives a language switch and that every
+tour step resolves to its page. No test opens a visible window.
 
 ## Packaging
 

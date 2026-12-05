@@ -219,6 +219,42 @@ class TestWebRemote(unittest.TestCase):
         st, body, _ = self._req("/api/session", host_hdr="evil.example.com")
         self.assertEqual(st, 403)                       # DNS-rebinding guard
 
+    def test_f2_logout_clears_the_cookie(self):
+        # Login may be rate-limited by an earlier test, so build the session
+        # directly and exercise the logout response itself.
+        token = self.wr._state.new_session()
+        st, body, setc = self._req("/api/logout", body={},
+                                   cookie=f"nm4s={token}")
+        self.assertEqual(st, 200)
+        self.assertIn("nm4s=", setc)
+        self.assertIn("Max-Age=0", setc)
+        self.assertFalse(self.wr._state.has_session(token))
+
+    def test_f3_panel_is_loopback_by_default(self):
+        # Exposing the panel to the LAN must stay an explicit opt-in.
+        from app4.settings import DEFAULTS
+        self.assertEqual(self.wr.DEFAULT_BIND, "127.0.0.1")
+        self.assertFalse(DEFAULTS["remote"]["allow_lan"])
+        # The test server was started on loopback: no LAN URLs advertised.
+        self.assertEqual(self.wr.urls(),
+                         [f"http://127.0.0.1:{self.wr.bound_port()}"])
+
+    def test_f4_existing_enabled_panel_keeps_lan_access(self):
+        """A config from before allow_lan existed must not lose phone access."""
+        import json as _json
+        import tempfile
+        old = settings_mod._settings_path()
+        tmp = tempfile.mkdtemp()
+        path = os.path.join(tmp, "netmon_settings4.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            _json.dump({"remote": {"enabled": True, "port": 8989}}, fh)
+        try:
+            settings_mod._settings_path = lambda: path
+            cfg = settings_mod.load_settings()
+            self.assertTrue(cfg["remote"]["allow_lan"])
+        finally:
+            settings_mod._settings_path = old
+
     def test_f_pin_not_set(self):
         old = self.wr._state.settings
         try:

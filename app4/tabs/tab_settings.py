@@ -72,6 +72,17 @@ class SettingsTab(QWidget):
         self.remote_chk.setChecked(bool(self._remote_cfg().get("enabled")))
         rform.addRow("", self.remote_chk)
 
+        # Off by default: exposing the panel beyond this PC is a deliberate
+        # choice, not a side effect of turning the server on.
+        self.remote_lan_chk = QCheckBox(t("remote_lan"))
+        self.remote_lan_chk.setChecked(
+            bool(self._remote_cfg().get("allow_lan", False)))
+        rform.addRow("", self.remote_lan_chk)
+        lan_hint = QLabel(t("remote_lan_hint"))
+        lan_hint.setObjectName("Muted")
+        lan_hint.setWordWrap(True)
+        rform.addRow("", lan_hint)
+
         self.port_spin = QSpinBox()
         self.port_spin.setRange(1024, 65535)
         self.port_spin.setValue(int(self._remote_cfg().get("port", 8756)))
@@ -152,13 +163,15 @@ class SettingsTab(QWidget):
         cfg = self._remote_cfg()
         cfg["port"] = int(self.port_spin.value())
         cfg["enabled"] = self.remote_chk.isChecked()
+        cfg["allow_lan"] = self.remote_lan_chk.isChecked()
         if cfg["enabled"]:
             if not (cfg.get("pin_salt") and cfg.get("pin_hash")):
                 QMessageBox.warning(self, t("app_title"), t("remote_need_pin"))
                 cfg["enabled"] = False
                 self.remote_chk.setChecked(False)
                 return
-            webremote.start(cfg["port"], self.main.settings)
+            bind = "0.0.0.0" if cfg["allow_lan"] else webremote.DEFAULT_BIND
+            webremote.start(cfg["port"], self.main.settings, bind=bind)
         else:
             webremote.stop()
         settings_mod.save_settings(self.main.settings)

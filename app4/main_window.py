@@ -309,7 +309,10 @@ class MainWindow(QMainWindow):
             })
             r = self.settings.get("remote", {})
             if r.get("enabled") and r.get("pin_salt") and r.get("pin_hash"):
-                webremote.start(int(r.get("port", 8756)), self.settings)
+                # Loopback unless the user explicitly allowed phone/LAN access.
+                bind = "0.0.0.0" if r.get("allow_lan") else webremote.DEFAULT_BIND
+                webremote.start(int(r.get("port", 8756)), self.settings,
+                                bind=bind)
         except Exception:
             pass
 

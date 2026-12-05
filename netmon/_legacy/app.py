@@ -14,24 +14,24 @@ in the single class), so this only matters if you add new, colliding
 method names later.
 """
 from netmon.globals import *
-from netmon.tabs.dashboard import DashboardMixin
-from netmon.tabs.history_reports import HistoryReportsMixin
-from netmon.tabs.network_specs import NetworkSpecsMixin
-from netmon.tabs.speedtest import SpeedtestMixin
-from netmon.tabs.geoipx import GeoIPXMixin
-from netmon.tabs.ping_monitor import PingMonitorMixin
-from netmon.tabs.port_scanner import PortScannerMixin
-from netmon.tabs.dns_toolkit import DnsToolkitMixin
-from netmon.tabs.ip_scanner import IPScannerMixin
-from netmon.tabs.packet_capture import PacketCaptureMixin
-from netmon.tabs.help import HelpMixin
-from netmon.tabs.qos_boost import QosBoostMixin
-from netmon.tabs.firewall_tab import FirewallTabMixin
-from netmon.tabs.automation_tab import AutomationTabMixin
+from netmon._legacy.tabs.dashboard import DashboardMixin
+from netmon._legacy.tabs.history_reports import HistoryReportsMixin
+from netmon._legacy.tabs.network_specs import NetworkSpecsMixin
+from netmon._legacy.tabs.speedtest import SpeedtestMixin
+from netmon._legacy.tabs.geoipx import GeoIPXMixin
+from netmon._legacy.tabs.ping_monitor import PingMonitorMixin
+from netmon._legacy.tabs.port_scanner import PortScannerMixin
+from netmon._legacy.tabs.dns_toolkit import DnsToolkitMixin
+from netmon._legacy.tabs.ip_scanner import IPScannerMixin
+from netmon._legacy.tabs.packet_capture import PacketCaptureMixin
+from netmon._legacy.tabs.help import HelpMixin
+from netmon._legacy.tabs.qos_boost import QosBoostMixin
+from netmon._legacy.tabs.firewall_tab import FirewallTabMixin
+from netmon._legacy.tabs.automation_tab import AutomationTabMixin
 from netmon.updater import UpdaterMixin
 from netmon.tabs.security_audit import SecurityAuditMixin
-from netmon.lifecycle import LifecycleMixin
-from netmon.ui_scaffold import UIScaffoldMixin
+from netmon._legacy.lifecycle import LifecycleMixin
+from netmon._legacy.ui_scaffold import UIScaffoldMixin
 
 
 class NetMonV2(

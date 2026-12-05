@@ -36,7 +36,9 @@ DEFAULTS = {
     },
     "window": {"w": 1180, "h": 720, "maximized": False},
     "last_tab": "dashboard",
-    "remote": {"enabled": False, "port": 8756, "pin_salt": "", "pin_hash": ""},
+    # allow_lan=False keeps the panel on 127.0.0.1: opt-in, not opt-out.
+    "remote": {"enabled": False, "port": 8756, "pin_salt": "", "pin_hash": "",
+               "allow_lan": False},
 }
 
 
@@ -104,6 +106,17 @@ def load_settings() -> dict:
             merged[k].update(v)
         else:
             merged[k] = v
+
+    # Backwards compatibility: a config that already had the web panel enabled
+    # was reachable from the LAN (the old default). Grandfather it so the phone
+    # keeps working; a fresh config stays loopback-only until the user opts in.
+    try:
+        raw_remote = data.get("remote") if isinstance(data, dict) else None
+        if isinstance(raw_remote, dict) and raw_remote.get("enabled") \
+                and "allow_lan" not in raw_remote:
+            merged.setdefault("remote", {})["allow_lan"] = True
+    except Exception:
+        pass
     return merged
 
 

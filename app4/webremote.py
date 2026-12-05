@@ -32,6 +32,9 @@ _DIR = os.path.dirname(os.path.abspath(__file__))
 PANEL_PATH = os.path.join(_DIR, "webpanel.html")
 
 DEFAULT_PORT = 8756
+# Loopback by default: the panel is a LAN tool but it must never be reachable
+# from the network unless the user explicitly enables "phone on same Wi-Fi".
+DEFAULT_BIND = "127.0.0.1"
 SESSION_TTL = 12 * 3600          # 12 h
 PBKDF2_ITERS = 120_000
 _MAX_BODY = 64 * 1024
@@ -93,6 +96,7 @@ class _State:
         self.fails: dict[str, list[float]] = {}    # ip -> fail timestamps
         self.settings: dict | None = None          # live settings reference
         self.httpd: ThreadingHTTPServer | None = None
+        self.bind = DEFAULT_BIND
         self.port = 0
         self.started_ts = 0.0
         self._io_prev: tuple[float, tuple] | None = None
@@ -696,8 +700,9 @@ class _Handler(BaseHTTPRequestHandler):
         return self._json({"error": "not found"}, 404)
 
     def _route_post(self, path: str, body: dict):
+        if path == "/api/logout":
+            return self._do_logout()      # sends its own clearing cookie
         routes = {
-            "/api/logout": lambda: self._do_logout(),
             "/api/engine": lambda: api_engine(body.get("action", "")),
             "/api/ping": lambda: api_ping(str(body.get("host", "")).strip(),
                                           int(body.get("count", 4) or 4),
@@ -721,8 +726,10 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _do_logout(self):
         _state.drop_session(self._cookie_token())
+        # Clear the browser cookie too, not just the server-side session:
+        # otherwise a stale token keeps being sent on every request.
         cookie = "nm4s=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"
-        return {"ok": True}
+        return self._json({"ok": True}, extra={"Set-Cookie": cookie})
 
 
 def _api_version() -> str:
@@ -735,11 +742,16 @@ def _api_version() -> str:
 
 # ── lifecycle ───────────────────────────────────────────────────────────────
 def start(port: int = DEFAULT_PORT, settings: dict | None = None,
-          bind: str = "0.0.0.0") -> int:
+          bind: str = DEFAULT_BIND) -> int:
     """Start the panel server; returns the bound port. Idempotent-ish:
-    restarts when the port changes."""
+    restarts when the port changes.
+
+    ``bind`` defaults to loopback. Pass ``0.0.0.0`` only when the user asked
+    for phone access on the local network (settings['remote']['allow_lan']).
+    """
     stop()
     _state.settings = settings if settings is not None else {}
+    _state.bind = bind
     httpd = ThreadingHTTPServer((bind, int(port)), _Handler)
     httpd.daemon_threads = True
     _state.httpd = httpd
@@ -786,9 +798,15 @@ def pin_is_set(settings: dict | None = None) -> bool:
 
 
 def urls() -> list[str]:
-    """http://<ip>:<port> for every local IPv4 (plus localhost)."""
+    """http://<ip>:<port> for every local IPv4 (plus localhost).
+
+    When the server is bound to loopback only, the LAN addresses are not
+    reachable — advertising them would just produce a dead link on the phone.
+    """
     port = _state.port or DEFAULT_PORT
     out = [f"http://127.0.0.1:{port}"]
+    if _state.bind in ("127.0.0.1", "localhost", "::1"):
+        return out
     seen = {"127.0.0.1"}
     try:
         import psutil
