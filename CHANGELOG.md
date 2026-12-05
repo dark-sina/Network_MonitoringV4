@@ -96,3 +96,5 @@ speaks Persian and English.
   against a temporary path.
 - Fix: Ping tab crashed on launch (`'PingTab' object has no attribute '_timer'`);
   the timer is now created before hosts are restored.
+- Fix: Game Boost buttons did nothing (`'GameBoostTab' object has no attribute
+  '_action'`); they now call the existing `_spawn` worker runner.
