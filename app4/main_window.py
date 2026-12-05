@@ -333,13 +333,20 @@ class MainWindow(QMainWindow):
     def _init_tray(self):
         self._tray_icon = None
         self._tray_bridge = None
+        # Only the tray's Quit action may really quit; the window's X hides.
+        self._really_quit = False
+        self._tray_hint_shown = False
         try:
-            if tray.init_tray(self):
+            if tray.init_tray(self, self.lang):
                 b = self._tray_bridge
                 b.toggle.connect(self._tray_toggle)
                 b.pause.connect(self._tray_pause)
                 b.test_channels.connect(self._tray_test_channels)
                 b.quit.connect(self._tray_quit)
+                # Hiding the window must not end the app: the tray icon is
+                # the running app now. Without this Qt quits as soon as the
+                # last window is hidden/closed and the icon vanishes.
+                QApplication.setQuitOnLastWindowClosed(False)
         except Exception:
             pass
 
@@ -363,6 +370,17 @@ class MainWindow(QMainWindow):
     def _tray_quit(self):
         self._really_quit = True
         self.close()
+
+    def _tray_notice_once(self):
+        """Tell the user (once per session) that the app is in the tray."""
+        if getattr(self, "_tray_hint_shown", False):
+            return
+        self._tray_hint_shown = True
+        try:
+            self._tray_icon.notify(self.T("tray_hint"),
+                                   self.T("tray_still_running"))
+        except Exception:
+            pass
 
     def _maybe_tour(self):
         try:
@@ -487,6 +505,14 @@ class MainWindow(QMainWindow):
 
     # ── shutdown ───────────────────────────────────────────────────────────
     def closeEvent(self, event):
+        # X closes the window into the notification area; only the tray's
+        # "Quit" (_really_quit) ends the process.
+        if (not getattr(self, "_really_quit", False)
+                and getattr(self, "_tray_icon", None) is not None):
+            self.hide()
+            event.ignore()
+            self._tray_notice_once()
+            return
         win = self.settings.setdefault("window", {})
         win["w"], win["h"] = self.width(), self.height()
         win["maximized"] = bool(self.windowState() & Qt.WindowMaximized)
