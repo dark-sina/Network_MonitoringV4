@@ -104,11 +104,11 @@ class PingTab(QWidget):
         super().__init__()
         self.main = main
         self._workers: dict[str, PingWorker] = {}
-        self._build()
-        self._restore_hosts()
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._tick)
+        self._build()
+        self._restore_hosts()
 
     # ── UI ────────────────────────────────────────────────────────────────
     def _build(self):

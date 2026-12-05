@@ -51,7 +51,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 # Keep the displayed version in one place so the window, tray icon and help
 # page cannot drift apart between releases.
-APP_VERSION = "4.0.2"
+APP_VERSION = "4.0.3"
 
 # --- Process Info Helper ---
 ProcessInfo = namedtuple(

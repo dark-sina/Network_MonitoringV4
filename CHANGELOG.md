@@ -94,3 +94,5 @@ speaks Persian and English.
 - Fix: the CPU-affinity prompt showed a Persian example in English mode.
 - Fix: the settings unit test wrote the real `%APPDATA%` file; it now runs
   against a temporary path.
+- Fix: Ping tab crashed on launch (`'PingTab' object has no attribute '_timer'`);
+  the timer is now created before hosts are restored.
