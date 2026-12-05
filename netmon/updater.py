@@ -37,7 +37,7 @@ __all__ = ["UpdaterMixin", "DEFAULT_UPDATE_REPO", "parse_version", "fetch_latest
 # ── Configuration ─────────────────────────────────────────────────────────
 # Placeholder — replace with the real repository ("owner/repo") or set the
 # "update_repo" key in netmon_settings.json (takes precedence).
-DEFAULT_UPDATE_REPO = "dark-sina/network_monitoring"
+DEFAULT_UPDATE_REPO = "dark-sina/Network_MonitoringV4"
 
 _REPO_RE = re.compile(r"^[\w.\-]+/[\w.\-]+$")
 _API_URL = "https://api.github.com/repos/{repo}/releases/latest"
