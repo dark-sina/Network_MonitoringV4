@@ -28,6 +28,8 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from app4.strings import tr
+
 _DIR = os.path.dirname(os.path.abspath(__file__))
 PANEL_PATH = os.path.join(_DIR, "webpanel.html")
 
@@ -480,6 +482,12 @@ def api_firewall_post(body: dict) -> dict:
         return {"error": str(exc)}
 
 
+def _panel_lang() -> str:
+    """Language the phone panel should render in (follows the desktop app)."""
+    return "en" if str((_state.settings or {}).get("language", "fa")) == "en" \
+        else "fa"
+
+
 def api_history(seconds: int = 3600) -> dict:
     try:
         from netmon.history_db import HistoryDB
@@ -492,7 +500,7 @@ def api_history(seconds: int = 3600) -> dict:
 def api_notifications() -> dict:
     lines = _call_hook("notifications")
     if lines is None:
-        return {"lines": ["(پنل به برنامهٔ دسکتاپ وصل نیست)"]}
+        return {"lines": [tr(_panel_lang(), "wp_not_connected")]}
     return {"lines": list(lines)[-80:]}
 
 
@@ -636,9 +644,16 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _serve_panel(self):
         try:
-            with open(PANEL_PATH, "rb") as fh:
-                body = fh.read()
-            self._send(200, body, "text/html; charset=utf-8")
+            # One static file, two languages: the token is filled from the live
+            # app language so the phone panel matches the desktop.
+            lang = _panel_lang()
+            title = ("Network Monitor — remote panel" if lang == "en"
+                     else "نظارت‌گر شبکه — پنل راه دور")
+            with open(PANEL_PATH, "r", encoding="utf-8") as fh:
+                html = fh.read()
+            html = (html.replace("__NM_LANG__", lang)
+                        .replace("__NM_TITLE__", title))
+            self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
         except Exception as exc:
             self._json({"error": f"panel missing: {exc}"}, 500)
 

@@ -10,9 +10,9 @@ from PySide6.QtWidgets import (
 from app4.strings import tr
 
 BENCH_SERVERS = [
-    ("Shecan (ایران)", "178.22.122.100"),
-    ("Electro (ایران)", "78.157.42.100"),
-    ("Radar Game (ایران)", "10.202.10.202"),
+    ("Shecan (Iran)", "178.22.122.100"),
+    ("Electro (Iran)", "78.157.42.100"),
+    ("Radar Game (Iran)", "10.202.10.202"),
     ("Cloudflare", "1.1.1.1"),
     ("Google", "8.8.8.8"),
     ("Quad9", "9.9.9.9"),

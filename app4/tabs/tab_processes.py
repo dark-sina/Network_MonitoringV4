@@ -216,7 +216,9 @@ class ProcessesTab(QWidget):
             tbl.insertRow(row_i)
             for c, val in enumerate([str(r["pid"]), r["name"], r["proto"],
                                      r["laddr"], r["raddr"],
-                                     f"{r['status']} ({r['status_fa']})"]):
+                                     (f"{r['status']} ({r['status_fa']})"
+                                      if self.main.lang != "en"
+                                      else r['status'])]):
                 tbl.setItem(row_i, c, QTableWidgetItem(val))
         lay.addWidget(tbl)
         close = QPushButton(tr(self.main.lang, "close"))

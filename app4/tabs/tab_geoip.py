@@ -651,9 +651,10 @@ class GeoIpTab(QWidget):
         self._worker.done.connect(self._done)
         self._worker.failed.connect(
             lambda e: self.rows["ip"].setText("❌ " + str(e)))
+        hint = tr(self.main.lang, "geo_net_hint")
         self._worker.failed.connect(
             lambda e: self.rows["country"].setText(
-                "⚠ " + str(e) + " — فیلترشکن/پروکسی را چک کن یا بعداً تلاش کن"))
+                f"⚠ {e} — {hint}"))
         self._worker.start()
 
     def _done(self, d: dict):

@@ -520,6 +520,8 @@ STRINGS = {
         "dg_jitter": "جیتر بالای مسیر اینترنت ({jitter} ms) — برای گیم/کال کیفیت ناپایدار است",
         "dg_healthy": "LAN {lan} ms / WAN {wan} ms — تأخیر طبیعی است",
         "dg_verdict_isp": "🌍 ISP/اینترنت",
+        "geo_net_hint": "فیلترشکن/پروکسی را چک کن یا بعداً تلاش کن",
+        "wp_not_connected": "(پنل به برنامهٔ دسکتاپ وصل نیست)",
     },
     "en": {
         "app_title": "Network Monitor",
@@ -1040,6 +1042,8 @@ STRINGS = {
         "dg_jitter": "High jitter on the internet path ({jitter} ms) — unstable for gaming/calls",
         "dg_healthy": "LAN {lan} ms / WAN {wan} ms — latency is normal",
         "dg_verdict_isp": "🌍 ISP/internet",
+        "geo_net_hint": "check your VPN/proxy or try again later",
+        "wp_not_connected": "(the panel is not connected to the desktop app)",
     },
 }
 

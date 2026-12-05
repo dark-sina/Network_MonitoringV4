@@ -1,19 +1,23 @@
-# Network Monitor v4
+# Network Monitor v4.0.0
 
-A Windows network/system monitor with a Persian-first, right-to-left Qt interface:
-live bandwidth/CPU/RAM dashboard, per-process internet usage, ping, scans, DNS,
-Wi-Fi, GeoIP map, speedtest, packet capture, game boost, firewall, security audit,
-rule-based automation, notifications (Bale/Eitaa/Telegram/webhook/email) and a
-PIN-protected phone web panel.
+A Windows network and system monitor with a bilingual (فارسی / English) Qt
+interface: live bandwidth/CPU/RAM dashboard, per-process internet usage, ping,
+IP/port scans, DNS tools, Wi-Fi, GeoIP map, speed test, packet capture, game
+boost, firewall control, security audit, rule-based automation, notifications
+(Bale/Eitaa/Telegram/webhook/email) and a PIN-protected phone web panel.
+
+Everything runs locally. There is no account, no telemetry and no cloud
+dependency; the only outbound traffic is what you configure (notifications,
+speed test, GeoIP lookups, update check).
 
 ## Requirements
 
 * Windows 10/11
-* Python 3.14 or newer (3.15 is what the current environment uses)
+* Python 3.14 or newer (the current environment uses 3.15)
 * Administrator rights are **optional**: the app asks at startup and either
   relaunches elevated (full feature set) or runs in restricted mode, where the
-  admin-only pages (packet capture, firewall, DNS server change, security audit)
-  are hidden.
+  admin-only pages are hidden and the admin-only actions on other pages are
+  disabled with an explanation.
 
 ## Install and run
 
@@ -26,32 +30,33 @@ py -3.15 -m venv .venv
 `network_monitor4.py` is the only entry point. Pass `--no-admin-ask` to skip the
 UAC prompt (the app then runs with whatever rights it already has).
 
+## Language
+
+The UI ships in Persian (right-to-left) and English (left-to-right); switch in
+Settings → Language. Every page, tooltip, dialog, notification text, e-mail
+subject and the phone panel follow the choice. The Help tab's content is
+Persian-only by design.
+
 ## Layout
 
 ```
 network_monitor4.py      entry point: single-instance lock, admin gate, window
-app4/                    the actual application (PySide6)
+app4/                    the application (PySide6)
   main_window.py         thin shell: sidebar + stacked pages + engine wiring
   engine.py              QThread sampler (CPU/RAM/net rates) → Qt signals
   tabs/                  one module per page (dashboard, ping, geoip, game…)
-  webremote.py           PIN-protected HTTP panel for phones (LAN)
+  webremote.py           PIN-protected HTTP panel for phones
+  webpanel.html          the panel itself (fa/en, language injected by webremote)
   settings.py            atomic JSON settings in %APPDATA%\NetworkMonitor4
-  theme.py, strings.py   QSS/palette and fa/en translation tables
-netmon/                  legacy v3 package
-  icmp.py, history_db.py, win_boost.py, net_info.py, data_tables.py,
-  updater.py, admin.py, firewall.py
-                         still used by v4 as a library
-  _legacy/               retired v3 Tk UI (app.py, ui_scaffold, lifecycle, tabs/)
-  tabs/security_audit.py the security-audit core, still imported by v4
-  ui_theme.py, globals.py, help_texts.py
-                         shared plumbing for the modules above
-scripts/                 dev probes and one-off checks (not part of the app)
+  theme.py, strings.py   QSS/palette and the fa/en translation tables
+  netusage.py, procmon.py, game_boost.py, firewall_helper.py…
+                         shared backends used by several tabs
+netmon/                  engine/library package carried over from v3
+  icmp.py, history_db.py, win_boost.py, net_info.py, updater.py, firewall.py
+  tabs/security_audit.py the security-audit core
+scripts/                 headless checks and dev tools (not part of the app)
 tests/                   unit tests (no GUI required)
 ```
-
-**Do not add features to `netmon/_legacy/`** — that UI is retired and is never
-constructed. New work goes in `app4/tabs/`. The `netmon` helpers listed above
-are still live and imported.
 
 The phone panel listens on `127.0.0.1` (loopback) by default; tick “Allow
 network access” in Settings to reach it from a phone on the same Wi-Fi.
@@ -59,32 +64,50 @@ network access” in Settings to reach it from a phone on the same Wi-Fi.
 ## Settings and data
 
 User state always lives in `%APPDATA%\NetworkMonitor4\netmon_settings4.json`
-(window geometry, notification channels, remote-panel PIN hash) — both for a
-source checkout and for the packaged exe, so the two see the same settings.
+(window geometry, language, notification channels, remote-panel PIN hash) — both
+for a source checkout and for the packaged exe, so the two see the same settings.
 Older files next to the code or next to the exe are migrated automatically on
 first load. Bandwidth history is the shared SQLite DB at
-`netmon/netmon_history.db`; the log is `netmon/netmon.log` (beside the exe when
-frozen).
+`netmon/netmon_history.db` (written at most once every 5 seconds); the log is
+`netmon/netmon.log`.
 
-## Tests
+## Tests and checks
 
 ```bash
-.venv\Scripts\python.exe tests\test_app4.py
-.venv\Scripts\python.exe tests\test_security_audit.py
-.venv\Scripts\python.exe tests\test_updater.py
-.venv\Scripts\python.exe tests\test_helpers.py
-.venv\Scripts\python.exe scripts\_check_language_switch.py   # headless UI check
+.venv\Scripts\python.exe tests\test_app4.py            # 24 tests
+.venv\Scripts\python.exe tests\test_netusage.py        #  6
+.venv\Scripts\python.exe tests\test_helpers.py         # 21
+.venv\Scripts\python.exe tests\test_updater.py         # 10
+.venv\Scripts\python.exe tests\test_security_audit.py  #  9
 ```
 
-They cover strings/theme/settings/notifier/engine helpers, the web panel's auth,
-CSRF, DNS-rebinding and logout guards, security-audit scoring, port parsing and
-byte/rate formatting. `_check_language_switch.py` builds the real window
-offscreen and asserts the dashboard survives a language switch and that every
-tour step resolves to its page. No test opens a visible window.
+Headless checks (offscreen; they never touch your settings or history):
+
+```bash
+.venv\Scripts\python.exe scripts\_check_language_switch.py   # language switch + tour
+.venv\Scripts\python.exe scripts\_check_no_persian.py        # en mode has no Persian left
+.venv\Scripts\python.exe scripts\_check_layout.py 1280 860   # no page overflows
+.venv\Scripts\python.exe scripts\_smoke_live.py              # live engine end-to-end
+.venv\Scripts\python.exe scripts\_measure_interval.py        # real sampling interval
+```
+
+All of them run in CI (`.github/workflows/tests.yml`) on `windows-latest`.
+`scripts\_shot_pages.py <dir> [restricted] [en] [web]` renders every page to PNG
+for visual review.
 
 ## Packaging
 
-PyInstaller is installed for building an executable, but no `.spec` file is
-committed yet, so there is no reproducible build. See the roadmap notes: the
-data files that must be bundled are `app4/webpanel.html`, `app4/map/maplibre/*`
-and `app_icon.ico`.
+```bash
+.venv\Scripts\pyinstaller.exe --noconfirm network_monitor4.spec
+```
+
+Produces `dist\NetworkMonitor4\NetworkMonitor4.exe` (one-folder on purpose:
+startup is much faster than one-file). The spec bundles `app_icon.ico`,
+`app4/webpanel.html` and the offline GeoIP map assets.
+
+Note on size: the folder is ~650 MB because Qt WebEngine (`Qt6WebEngineCore.dll`,
+~195 MB) ships with it for the GeoIP map. Dropping it would mean dropping the map.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Change that file if you want different terms.

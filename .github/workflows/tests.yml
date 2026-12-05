@@ -52,3 +52,6 @@ jobs:
 
       - name: Restricted mode disables admin actions
         run: python scripts/_check_layout.py 1280 860 restricted
+
+      - name: Phone panel serves both languages
+        run: python scripts/_check_panel.py

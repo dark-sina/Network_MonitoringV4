@@ -39,6 +39,22 @@ class TestTheme(unittest.TestCase):
 
 
 class TestSettings(unittest.TestCase):
+    """Runs against a throwaway settings path: a test must never write the
+    user's real %APPDATA% file (it holds language, PIN hash, channels)."""
+
+    def setUp(self):
+        import tempfile
+        self._dir = tempfile.mkdtemp()
+        self._orig_path = settings_mod._settings_path
+        self._orig_legacy = settings_mod._legacy_paths
+        settings_mod._settings_path = lambda: os.path.join(
+            self._dir, settings_mod.SETTINGS_NAME)
+        settings_mod._legacy_paths = lambda: []
+
+    def tearDown(self):
+        settings_mod._settings_path = self._orig_path
+        settings_mod._legacy_paths = self._orig_legacy
+
     def test_roundtrip(self):
         data = settings_mod.load_settings()
         data["interval"] = 3.5
