@@ -126,6 +126,8 @@ class _MiniMap(QWidget):
             p.drawText(int(px + 12), int(py - 10),
                        f"{self._lat:.2f}, {self._lon:.2f}")
         p.setClipping(False)
+        from PySide6.QtGui import QFont
+        p.setFont(QFont("Segoe UI", 9))
         p.setPen(QColor("#8B949E"))
         p.drawText(m + 6, h - m - 6, "equirectangular (offline fallback)")
         p.end()
@@ -423,25 +425,9 @@ class _InteractiveMap(QWidget):
         self._web = None
         self._fallback = None
         self._ready = False
-        if _HAS_WEBENGINE:
-            try:
-                self._web = QWebEngineView(self)
-                page = QWebEnginePage(self)
-                self._web.setPage(page)
-                self._web.loadFinished.connect(self._on_loaded)
-                # setHtml + loopback base URL: the page origin matches
-                # the asset server (no CORS), it works headed, offscreen
-                # and on low-privilege accounts, and tiles stream with
-                # zero internet.
-                self._web.setHtml(_build_map_html(),
-                                  QUrl(mapdata.tile_base_url()))
-                lay.addWidget(self._web)
-                self._probe_deadline = (time.monotonic()
-                                        + self._PROBE_TIMEOUT_MS / 1000.0)
-                QTimer.singleShot(self._PROBE_MS, self._probe)
-                return
-            except Exception:
-                self._web = None
+        # WebEngine/MapLibre + loopback proxy proved unreliable (blank map,
+        # GPU/context issues, wrong tile URLs). Use the offline canvas map
+        # as the primary surface: it always renders continents + the pin.
         self._swap_to_canvas()
 
     # ── boot / health ────────────────────────────────────────────────────
@@ -492,11 +478,16 @@ class _InteractiveMap(QWidget):
     def _on_tile_check(self, n):
         if self._swapped or self._web is None:
             return
+        # A None result means the JS callback never fired (context lost /
+        # page torn down): retry once, then give up and show the canvas.
+        if n is None:
+            QTimer.singleShot(self._PROBE_MS, self._check_tiles)
+            return
         try:
             if int(n or 0) == 0:
                 self._swap_to_canvas()
         except Exception:
-            pass
+            self._swap_to_canvas()
 
     def _swap_to_canvas(self):
         """Replace the web view with the offline canvas map."""
@@ -515,6 +506,8 @@ class _InteractiveMap(QWidget):
             lay.addWidget(self._fallback)
         if self._lat is not None:
             self._fallback.set_point(self._lat, self._lon)
+        self._fallback.update()
+        self.update()
 
     def _on_loaded(self, ok: bool):
         if not ok:

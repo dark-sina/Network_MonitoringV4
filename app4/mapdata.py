@@ -183,7 +183,18 @@ class _Handler(BaseHTTPRequestHandler):
                 si = 0
             s_val = subs[si % len(subs)]
         zxy = {}
-        nums = [p for p in rest if p.isdigit()]
+        # Path segments may carry a file suffix (e.g. "1.pbf", "1.png"):
+        # extract the leading digits so y is not silently dropped to 0.
+        nums = []
+        for p in rest:
+            digits = ""
+            for ch in p:
+                if ch.isdigit():
+                    digits += ch
+                else:
+                    break
+            if digits:
+                nums.append(digits)
         if "{quadkey}" in tmpl:
             z = int(nums[0]) if nums else 0
             x = int(nums[1]) if len(nums) > 1 else 0

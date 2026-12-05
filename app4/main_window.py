@@ -131,6 +131,11 @@ class MainWindow(QMainWindow):
         self.settings["last_tab"] = self.NAV_KEYS[self.pages.currentIndex()]
         self._build_layout()
         self._build_pages()
+        # Keep the engine status label in sync after a full shell rebuild.
+        if self.engine and self.engine.isRunning():
+            self.engine_status.setText("🟢 " + self.T("engine_on"))
+        else:
+            self.engine_status.setText("⚪ " + self.T("engine_off"))
         self._nav(self.NAV_KEYS.index(self.settings["last_tab"]))
 
     # ── layout: sidebar + pages ────────────────────────────────────────────

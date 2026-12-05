@@ -18,6 +18,7 @@ CPU metrics (root-cause fix, request #1):
 
 import datetime
 import socket
+import threading
 import time
 
 import psutil
@@ -47,6 +48,7 @@ class MonitorEngine(QThread):
         self.lang = lang
         self.thresholds = thresholds or {}
         self._stop = False
+        self._host_ip: str | None = None   # resolved in background (see run())
         self._last_snap: EngineSnapshot | None = None
         self._channels: list[dict] = []
         self._pending_status = False
@@ -62,6 +64,11 @@ class MonitorEngine(QThread):
             self._sampler = procmon.get_sampler(interval=self.interval)
         except Exception:
             self._sampler = None
+        # Resolve the host IP in a background thread: socket.gethostbyname()
+        # can block for hundreds of ms (or longer) and would otherwise stall
+        # the sampler thread — including stop() handling.
+        threading.Thread(target=self._resolve_host_ip, daemon=True,
+                         name="netmon-hostip").start()
         while not self._stop:
             t0 = time.time()
             try:
@@ -81,6 +88,13 @@ class MonitorEngine(QThread):
     def stop(self):
         self._stop = True
 
+    def _resolve_host_ip(self):
+        """Resolve the local host IP off the sampler thread (may block)."""
+        try:
+            self._host_ip = socket.gethostbyname(socket.gethostname())
+        except Exception:
+            self._host_ip = "?"
+
     def set_channels(self, channels: list[dict]):
         """Update notification channels (called from the GUI thread)."""
         self._channels = list(channels or [])
@@ -93,7 +107,7 @@ class MonitorEngine(QThread):
         # Small steps so stop() reacts quickly.
         end = time.time() + seconds
         while not self._stop and time.time() < end:
-            time.sleep(min(0.1, max(0.01, end - time.time())))
+            time.sleep(min(0.05, max(0.01, end - time.time())))
 
     @property
     def last_snapshot(self) -> EngineSnapshot | None:
@@ -136,10 +150,8 @@ class MonitorEngine(QThread):
         # Top processes by normalized CPU then RAM — already clamped 0..100.
         top = sorted(procs, key=lambda x: (x[1] + x[2]), reverse=True)[:8]
 
-        try:
-            host_ip = socket.gethostbyname(socket.gethostname())
-        except Exception:
-            host_ip = "?"
+        # Cached value resolved in the background; never block the sampler.
+        host_ip = self._host_ip if self._host_ip is not None else "?"
 
         return EngineSnapshot(
             ts=time.time(),
@@ -211,10 +223,17 @@ class MonitorEngine(QThread):
         self.notify_done.emit(notifier.send_all(self._channels, text, self.lang))
 
 
+_HOST_FQDN_CACHE: str | None = None
+
+
 def host_fqdn() -> str:
-    """Human-friendly 'host (ip)' for status reports."""
+    """Human-friendly 'host (ip)' for status reports (cached)."""
+    global _HOST_FQDN_CACHE
+    if _HOST_FQDN_CACHE is not None:
+        return _HOST_FQDN_CACHE
     host = socket.gethostname()
     try:
-        return f"{host} ({socket.gethostbyname(host)})"
+        _HOST_FQDN_CACHE = f"{host} ({socket.gethostbyname(host)})"
     except Exception:
-        return host
+        _HOST_FQDN_CACHE = host
+    return _HOST_FQDN_CACHE

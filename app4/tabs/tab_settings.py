@@ -200,15 +200,27 @@ class SettingsTab(QWidget):
         s["auto_game_mode"] = self.game_mode_chk.isChecked()
         if settings_mod.save_settings(s):
             QMessageBox.information(self, t("app_title"), t("settings_saved"))
+            # Start/restart monitoring BEFORE rebuilding the page shell:
+            # apply_language() recreates every page (including this one),
+            # so running engine work after it may be lost.
+            eng = self.main.engine
+            # A QThread object can linger after it has stopped (isRunning()
+            # False) without being cleared; updating it would do nothing, so
+            # drop it and start a fresh one.
+            if eng is not None and not eng.isRunning():
+                self.main.stop_engine()
+                eng = None
+            if eng is not None:
+                eng.interval = max(0.5, s["interval"])
+                th = dict(s.get("notify_events", {}))
+                eng.thresholds = {"cpu_total": th.get("cpu"),
+                                  "ram_used": th.get("ram")}
+                eng.set_channels(s.get("channels", []))
+            elif s.get("autostart_monitor", True):
+                self.main.start_engine()
+            self.main.game_watcher.auto_boost = bool(s.get("auto_game_mode", True))
             self.main.apply_theme(s["theme"])
             self.main.apply_language(s["language"])
-            if self.main.engine:
-                self.main.engine.interval = max(0.5, s["interval"])
-                th = dict(s.get("notify_events", {}))
-                self.main.engine.thresholds = {"cpu_total": th.get("cpu"),
-                                               "ram_used": th.get("ram")}
-                self.main.engine.set_channels(s.get("channels", []))
-            self.main.game_watcher.auto_boost = bool(s.get("auto_game_mode", True))
         else:
             QMessageBox.critical(self, t("app_title"), t("settings_error"))
 
