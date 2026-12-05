@@ -127,6 +127,11 @@ optional desktop shortcut and an optional run-at-sign-in entry. Uninstalling
 leaves `%APPDATA%\NetworkMonitor4` and `netmon_history.db` alone — they are the
 user's settings, PIN and history.
 
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) — v4.0.0 is a rewrite of the v3 interface,
+with a bilingual UI, a bilingual phone panel and a single-file installer.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Change that file if you want different terms.
