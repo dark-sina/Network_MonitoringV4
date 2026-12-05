@@ -99,6 +99,13 @@ class AttributionTests(unittest.TestCase):
         self.assertIn(200, rows)
         self.assertGreater(rows[100]["down_bps"], rows[200]["down_bps"])
 
+    def test_unreadable_counters_are_marked_estimated(self):
+        # The UI shows "~" for these: their rate is the equal-split fallback,
+        # not a measurement. Rows with readable counters must stay unmarked.
+        rows = {r["pid"]: r for r in self.sampler.snapshot()}
+        self.assertTrue(rows[300]["estimated"])
+        self.assertFalse(rows[100]["estimated"])
+
     def test_processes_without_io_counters_still_get_a_row(self):
         # pid 300 has an active socket but psutil cannot read its IO counters
         # (common without admin): it must not disappear from the table.

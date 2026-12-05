@@ -5,6 +5,7 @@ Every page lives in its own module under app4.tabs; engine, notifier and
 tray are separate modules. The window owns no page logic itself.
 """
 import threading
+import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
@@ -50,6 +51,9 @@ class _GuiRunner(QObject):
 
 
 class MainWindow(QMainWindow):
+    #: Minimum seconds between bandwidth history rows (see _record_history).
+    HIST_WRITE_MIN_SEC = 5.0
+
     def __init__(self, settings: dict):
         super().__init__()
         self.settings = settings
@@ -58,6 +62,8 @@ class MainWindow(QMainWindow):
         # pages that need Windows admin rights, show everything else.
         self.restricted = bool(settings.get("_restricted", False))
         self.engine: engine_mod.MonitorEngine | None = None
+
+        self._last_hist_write = 0.0
 
         # Shared SQLite history (same file as v3).
         try:
@@ -80,6 +86,11 @@ class MainWindow(QMainWindow):
             pass
         # first-run interactive tour (request #10)
         QTimer.singleShot(1200, self._maybe_tour)
+        # Below ~1100px wide the denser pages (Game Boost, Firewall) need a
+        # horizontal scrollbar and their left edge is cut in RTL. Refusing to
+        # shrink past what the layout needs is cheaper than redesigning six
+        # toolbars, and 1366x768 is the smallest screen this app targets.
+        self.setMinimumSize(1100, 700)
         self.resize(settings.get("window", {}).get("w", 1180),
                     settings.get("window", {}).get("h", 720))
         self.setLayoutDirection(Qt.RightToLeft)
@@ -439,12 +450,19 @@ class MainWindow(QMainWindow):
         self.engine_status.setText("⚪ " + self.T("engine_off"))
 
     def _record_history(self, snap: dict):
-        if self.history is not None:
-            try:
-                self.history.record_bandwidth(snap.get("dl", 0.0),
-                                              snap.get("ul", 0.0))
-            except Exception:
-                pass
+        # One row per snapshot would be 2 rows/second at the 0.5s interval and
+        # ~5M rows a month; history charts do not need that resolution.
+        if self.history is None:
+            return
+        now = time.monotonic()
+        if now - self._last_hist_write < self.HIST_WRITE_MIN_SEC:
+            return
+        self._last_hist_write = now
+        try:
+            self.history.record_bandwidth(snap.get("dl", 0.0),
+                                          snap.get("ul", 0.0))
+        except Exception:
+            pass
 
     def _on_threshold(self, label: str, value: float, limit: float):
         page = getattr(self, "notifications", None)

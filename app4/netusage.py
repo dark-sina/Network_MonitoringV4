@@ -178,6 +178,10 @@ class NetUsageSampler:
                 "up_bps": round(row["up_bps"], 0),
                 "conns": pid_conns.get(pid, 0),
                 "nic": row.get("nic") or busy_nic or "",
+                # No readable IO counters (common without admin) → the share
+                # is the equal-split fallback, not a measurement. The UI marks
+                # these so identical-looking rates are not mistaken for a bug.
+                "estimated": pid_weight.get(pid, 1.0) <= 1.0,
             })
         rows.sort(key=lambda r: r["down_bps"] + r["up_bps"], reverse=True)
         with self._lock:

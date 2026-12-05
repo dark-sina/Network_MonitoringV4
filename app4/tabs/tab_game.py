@@ -364,6 +364,17 @@ class GameBoostTab(QWidget):
         wl.addLayout(wl_row)
         v.addWidget(card2, 1)
 
+        # Restricted mode (no UAC): these actions need admin and would only
+        # fail with a Windows error dialog, so disable them up-front.
+        if getattr(self.main, "restricted", False):
+            for b in (full, trim, power, boost1, throttle_btn, add_pick,
+                      bg_btn, pause_btn, resume_btn, netoff):
+                b.setEnabled(False)
+                b.setToolTip(t("admin_needed"))
+            note = QLabel("🔒 " + t("admin_needed"))
+            note.setObjectName("Muted")
+            v.insertWidget(0, note)      # top of the page, not below the fold
+
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(scroll_page(inner))

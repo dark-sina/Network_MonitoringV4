@@ -57,8 +57,9 @@ def main() -> int:
     from app4 import settings as settings_mod
     from app4.main_window import MainWindow
 
+    restricted = "restricted" in sys.argv
     st = settings_mod.load_settings()
-    st["_restricted"] = False
+    st["_restricted"] = restricted
     win = MainWindow(st)
     win.resize(width, height)
     win.show()
@@ -93,6 +94,17 @@ def main() -> int:
                 _explain(scrolls)
         else:
             print(f"  {key:<16} ok")
+
+    if restricted:
+        # 3.1: admin-only actions on visible pages must be disabled, not fail.
+        game = win.pages.widget(win.NAV_KEYS.index("nav_game"))
+        from PySide6.QtWidgets import QPushButton
+        btns = game.findChildren(QPushButton)
+        off = [b for b in btns if not b.isEnabled()]
+        print(f"  restricted: {len(off)}/{len(btns)} Game Boost buttons disabled")
+        if len(off) < 8:
+            print("  FAIL: admin-only actions are still clickable")
+            bad.append(("nav_game/restricted", len(off), 8))
 
     win.close()
     if bad:

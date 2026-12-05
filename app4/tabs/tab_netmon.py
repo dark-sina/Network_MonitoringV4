@@ -72,6 +72,21 @@ def _fmt_rate(bps: float) -> str:
     return f"{v:,.1f} GB/s"
 
 
+def quality_for(total_bps: float, thr_bps: float) -> str:
+    """Saturation level for the banner: "ok", "warn" or "bad".
+
+    Pure on purpose — the thresholds live here so they can be tested without
+    building a widget (tests/test_helpers.py).
+    """
+    if thr_bps <= 0:
+        return "ok"
+    if total_bps > thr_bps * 2:
+        return "bad"
+    if total_bps > thr_bps:
+        return "warn"
+    return "ok"
+
+
 class NetMonTab(QWidget):
     def __init__(self, main):
         super().__init__()
@@ -154,11 +169,11 @@ class NetMonTab(QWidget):
             f"⬇ {_fmt_rate(down)}   ⬆ {_fmt_rate(up)}")
         self.spark.push(down, up)
 
-        thr_bps = self.thr.value() * 1024
-        if down + up > thr_bps * 2:
+        level = quality_for(down + up, self.thr.value() * 1024)
+        if level == "bad":
             self.quality.setStyleSheet("color:#F85149; font-weight:700;")
             self.quality.setText(t("netmon_quality_bad"))
-        elif down + up > thr_bps:
+        elif level == "warn":
             self.quality.setStyleSheet("color:#D29922; font-weight:700;")
             self.quality.setText(t("netmon_quality_warn"))
         else:
@@ -177,9 +192,13 @@ class NetMonTab(QWidget):
         for r in rows:
             i = self.table.rowCount()
             self.table.insertRow(i)
+            # "~" = equal-split fallback (no readable IO counters), so several
+            # identical rates read as an estimate rather than a measurement.
+            mark = "~" if r.get("estimated") else ""
             vals = [f"{r['name']}  (PID {r['pid']})",
-                    _fmt_rate(r["down_bps"]), _fmt_rate(r["up_bps"]),
-                    _fmt_rate(r["down_bps"] + r["up_bps"]),
+                    mark + _fmt_rate(r["down_bps"]),
+                    mark + _fmt_rate(r["up_bps"]),
+                    mark + _fmt_rate(r["down_bps"] + r["up_bps"]),
                     str(r["conns"]), r.get("nic") or "—"]
             for c, val in enumerate(vals):
                 it = QTableWidgetItem(str(val))

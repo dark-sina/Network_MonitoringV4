@@ -17,6 +17,19 @@ from app4.strings import tr
 from app4.ui_common import make_table, row_card, scroll_page, fmt_speed
 
 
+class _NumItem(QTableWidgetItem):
+    """Table item that sorts by the underlying number, not the label text."""
+
+    def __init__(self, text: str, value: float):
+        super().__init__(text)
+        self._value = value
+
+    def __lt__(self, other):
+        if isinstance(other, _NumItem):
+            return self._value < other._value
+        return super().__lt__(other)
+
+
 class ProcessesTab(QWidget):
     def __init__(self, main):
         super().__init__()
@@ -104,8 +117,13 @@ class ProcessesTab(QWidget):
                     f"{r['ram_mb']:,.0f} MB", f"{r['ram_pct']:.1f}%",
                     fmt_speed(r["read_bps"]), fmt_speed(r["write_bps"]),
                     str(r["conns"])]
+            numeric = {2: r["cpu"], 3: r["ram_mb"], 4: r["ram_pct"],
+                       5: r["read_bps"], 6: r["write_bps"], 7: r["conns"]}
             for c, val in enumerate(vals):
-                it = QTableWidgetItem(val)
+                # Numeric columns sort by value: "1,024 MB" must come after
+                # "999 MB", which plain text sorting gets backwards.
+                it = (_NumItem(val, numeric[c]) if c in numeric
+                      else QTableWidgetItem(val))
                 if c in (2, 3, 4, 5, 6, 7):
                     it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(row_i, c, it)

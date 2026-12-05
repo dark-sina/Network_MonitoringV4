@@ -29,7 +29,18 @@ def row_card() -> tuple[QWidget, QHBoxLayout]:
 
 
 def scroll_page(inner: QWidget) -> QWidget:
-    """Wrap a page content in a scroll area."""
+    """Wrap a page content in a scroll area.
+
+    Descriptive labels (by convention ``objectName == "Muted"``) are switched
+    to word-wrap here, once, for every page: a long hint sentence otherwise
+    reports its full text as minimum width, which forces the page wider than
+    the viewport and clips the left edge in RTL on narrow windows.
+    """
+    for lbl in inner.findChildren(QLabel):
+        if lbl.objectName() == "Muted":
+            lbl.setWordWrap(True)
+            if lbl.minimumWidth() == 0:
+                lbl.setMinimumWidth(120)
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
     scroll.setWidget(inner)
