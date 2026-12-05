@@ -21,7 +21,8 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 def main() -> int:
     outdir = sys.argv[1] if len(sys.argv) > 1 else os.path.join(".backup", "shots")
     restricted = len(sys.argv) > 2 and sys.argv[2] == "restricted"
-    skip_web = not (len(sys.argv) > 3 and sys.argv[3] == "web")
+    skip_web = "web" not in sys.argv[3:]
+    lang = "en" if "en" in sys.argv[3:] else None
     # Resolve BEFORE importing app4: netmon._base chdir()s to its own folder
     # on import, which silently sends relative paths somewhere else.
     outdir = os.path.abspath(outdir)
@@ -29,10 +30,13 @@ def main() -> int:
 
     app = QApplication([])
     from app4 import settings as settings_mod
+    settings_mod.save_settings = lambda *a, **k: None   # never touch real settings
     from app4.main_window import MainWindow
 
     st = settings_mod.load_settings()
     st["_restricted"] = restricted
+    if lang:
+        st["language"] = lang        # render only; never saved back
     win = MainWindow(st)
     win.resize(1280, 860)
     win.show()

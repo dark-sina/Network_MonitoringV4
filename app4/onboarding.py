@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
+from app4.strings import tr
+
 
 class TourStep:
     def __init__(self, finder, title: str, text: str):
@@ -47,27 +49,24 @@ class OnboardingOverlay(QWidget):
         # once already (nav_netmon was inserted) and restricted mode drops the
         # admin pages, so a hard-coded number silently highlights the wrong
         # card on every launch.
+        t = self._t
         self._steps = [
-            TourStep(lambda: self._page_by_key("dashboard"), "📊 داشبورد",
-                     "اینجا وضعیت زنده سیستم و شبکه را می‌بینید: سرعت دانلود/آپلود، "
-                     "پردازنده، حافظه و پرمصرف‌ترین پروسه‌ها."),
-            TourStep(lambda: self._page_by_key("nav_game"), "🎮 Game Boost",
-                     "بازی در حال اجرا را اسکن کنید و با یک کلیک اولویت CPU/I-O، "
-                     "پلن برق و اولویت شبکه را بالا ببرید. حالت خودکار هم دارد."),
-            TourStep(lambda: self._page_by_key("nav_ipscan"), "🛰 اسکنرها",
-                     "اسکنر IP و پورت، ابزار DNS، تست سرعت و کپچر بسته‌ها — "
-                     "همه ابزارهای حرفه‌ای شبکه اینجاست."),
-            TourStep(lambda: self._page_by_key("nav_automation"), "🤖 اتوماسیون",
-                     "قوانین IF/THEN بسازید: اگر CPU بالا رفت، اگر بازی اجرا شد، "
-                     "اگر لاتنسی زیاد شد… خودکار اعلان یا بهینه‌سازی انجام شود. "
-                     "پروفایل‌های آماده هم دارد."),
-            TourStep(lambda: self._page_by_key("notifications"), "🔔 اعلان‌ها",
-                     "از گوشی هم سیستم را پایش کنید: بله/ایتا بدون فیلترشکن، "
-                     "تلگرام با پروکسی، وب‌هوک و ایمیل."),
-            TourStep(lambda: self._page_by_key("settings"), "⚙ تنظیمات",
-                     "زبان، پوسته و فاصله نمونه‌برداری. همین تور از تب راهنما هم "
-                     "قابل اجرای دوباره است. موفق باشید! 🚀"),
+            TourStep(lambda: self._page_by_key("dashboard"),
+                     t("tour_1_title"), t("tour_1_text")),
+            TourStep(lambda: self._page_by_key("nav_game"),
+                     t("tour_2_title"), t("tour_2_text")),
+            TourStep(lambda: self._page_by_key("nav_ipscan"),
+                     t("tour_3_title"), t("tour_3_text")),
+            TourStep(lambda: self._page_by_key("nav_automation"),
+                     t("tour_4_title"), t("tour_4_text")),
+            TourStep(lambda: self._page_by_key("notifications"),
+                     t("tour_5_title"), t("tour_5_text")),
+            TourStep(lambda: self._page_by_key("settings"),
+                     t("tour_6_title"), t("tour_6_text")),
         ]
+
+    def _t(self, key: str) -> str:
+        return tr(getattr(self.main, "lang", "fa"), key)
 
     def _page_by_key(self, nav_key: str):
         """Page widget for a NAV key, or None when that page is not shown
@@ -106,14 +105,14 @@ class OnboardingOverlay(QWidget):
         self._text.setObjectName("TourText")
 
         btns = QHBoxLayout()
-        self._btn_skip = QPushButton("رد کردن ⏭")
+        self._btn_skip = QPushButton(self._t("tour_skip"))
         self._btn_skip.setObjectName("Muted")
         self._btn_skip.setCursor(Qt.PointingHandCursor)
         self._btn_skip.clicked.connect(self._finish)
-        self._btn_prev = QPushButton("◀ قبلی")
+        self._btn_prev = QPushButton(self._t("tour_prev"))
         self._btn_prev.setCursor(Qt.PointingHandCursor)
         self._btn_prev.clicked.connect(self._prev)
-        self._btn_next = QPushButton("بعدی ▶")
+        self._btn_next = QPushButton(self._t("tour_next"))
         self._btn_next.setObjectName("Primary")
         self._btn_next.setFixedHeight(34)
         self._btn_next.setCursor(Qt.PointingHandCursor)
@@ -144,10 +143,12 @@ class OnboardingOverlay(QWidget):
         self._title.setText(step.title)
         self._text.setText(step.text)
         total = len(self._steps)
-        self._counter.setText(f"گام {self._idx + 1} از {total}")
+        self._counter.setText(
+            self._t("tour_counter").format(i=self._idx + 1, n=total))
         self._dots.setText("●" * (self._idx + 1) + "○" * (total - self._idx - 1))
         self._btn_prev.setEnabled(self._idx > 0)
-        self._btn_next.setText("شروع 🚀" if self._idx == total - 1 else "بعدی ▶")
+        self._btn_next.setText(self._t("tour_start") if self._idx == total - 1
+                               else self._t("tour_next"))
         self._update_hole(target)
         self._position_card(target)
         self._card.raise_()

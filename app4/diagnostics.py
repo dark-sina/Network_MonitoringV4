@@ -24,6 +24,8 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from app4.strings import tr
+
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 try:
@@ -229,7 +231,7 @@ def check_mtu(target: str, lo: int = 1200, hi: int = 1500) -> dict:
             "elapsed": round(time.time() - t0, 2)}
 
 
-def check_bottleneck(target: str) -> dict:
+def check_bottleneck(target: str, lang: str = "fa") -> dict:
     """LAN vs WAN latency comparison — where does the delay live?"""
     gw = _gateway_ip()
     lan = check_gateway_ping(count=6) if gw else {"ok": False}
@@ -238,26 +240,24 @@ def check_bottleneck(target: str) -> dict:
               "verdict": "", "detail": ""}
     if not wan.get("ok"):
         result["verdict"] = "❌"
-        result["detail"] = "اینترنت قطع است یا هدف پاسخ نمی‌دهد"
+        result["detail"] = tr(lang, "dg_no_internet")
         return result
     wan_avg = wan.get("avg") or 0.0
     lan_avg = lan.get("avg") if lan.get("ok") else None
     if lan.get("ok") and lan.get("loss_pct", 0) >= 3:
         result["verdict"] = "📶 Wi-Fi/LAN"
-        result["detail"] = (f"پکت‌لاس روی لینک محلی ({lan['loss_pct']}%) — "
-                            "سیگنال Wi-Fi یا کابل را چک کنید")
+        result["detail"] = tr(lang, "dg_lan_loss").format(
+            loss=lan["loss_pct"])
     elif lan_avg is not None and wan_avg > lan_avg * 3 + 20:
-        result["verdict"] = "🌍 ISP/اینترنت"
-        result["detail"] = (f"تأخیر اینترنت ({wan_avg} ms) خیلی بالاتر از لینک "
-                            f"محلی ({lan_avg} ms) است — مسیر ISP یا ترافیک سنگین")
+        result["verdict"] = tr(lang, "dg_verdict_isp")
+        result["detail"] = tr(lang, "dg_isp").format(wan=wan_avg, lan=lan_avg)
     elif (wan.get("jitter") or 0) > 15:
         result["verdict"] = "🌊 Instable route"
-        result["detail"] = (f"جیتر بالای مسیر اینترنت ({wan['jitter']} ms) — "
-                            "برای گیم/کال کیفیت ناپایدار است")
+        result["detail"] = tr(lang, "dg_jitter").format(jitter=wan["jitter"])
     else:
         result["verdict"] = "✅ Healthy"
-        result["detail"] = (f"LAN {lan_avg or '—'} ms / WAN {wan_avg} ms — "
-                            "تأخیر طبیعی است")
+        result["detail"] = tr(lang, "dg_healthy").format(
+            lan=lan_avg or "—", wan=wan_avg)
     return result
 
 
@@ -275,7 +275,7 @@ CHECKS: list[tuple[str, int]] = [
 ]
 
 
-def run_all(target: str = "1.1.1.1", max_workers: int = 6):
+def run_all(target: str = "1.1.1.1", max_workers: int = 6, lang: str = "fa"):
     """Run every probe concurrently; yield (check_id, result) as they finish.
 
     Usage (from a QThread):
@@ -293,7 +293,7 @@ def run_all(target: str = "1.1.1.1", max_workers: int = 6):
                                            else _strip_port(target)),
         "loss": lambda: check_loss_jitter(target),
         "mtu": lambda: check_mtu(target),
-        "bottleneck": lambda: check_bottleneck(target),
+        "bottleneck": lambda: check_bottleneck(target, lang),
     }
     with ThreadPoolExecutor(max_workers=max(2, max_workers)) as pool:
         futures = {pool.submit(fn): cid for cid, fn in jobs.items()}

@@ -25,16 +25,17 @@ class DiagWorker(QThread):
     item = Signal(str, dict)     # check_id, result
     done = Signal()
 
-    def __init__(self, target: str, parent=None):
+    def __init__(self, target: str, lang: str = "fa", parent=None):
         super().__init__(parent)
         self.target = target
+        self.lang = lang
         self._stop = False
 
     def stop(self):
         self._stop = True
 
     def run(self):
-        for cid, res in diag.run_all(self.target):
+        for cid, res in diag.run_all(self.target, lang=self.lang):
             if self._stop:
                 break
             self.item.emit(cid, dict(res))
@@ -88,7 +89,7 @@ class DiagTab(QWidget):
         self._results = {}
         self.report.setPlainText("⏳ " + t("diag_running"))
         self.status.setText("⚡ " + t("diag_parallel_hint"))
-        self._worker = DiagWorker(target)
+        self._worker = DiagWorker(target, self.main.lang)
         self._worker.item.connect(self._on_item)
         self._worker.done.connect(self._done)
         self._worker.start()

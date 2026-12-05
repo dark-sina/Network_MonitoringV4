@@ -28,6 +28,7 @@ def snap(cpu=42.0):
 def main() -> int:
     app = QApplication([])
     from app4 import settings as settings_mod
+    settings_mod.save_settings = lambda *a, **k: None   # never touch real settings
     from app4.main_window import MainWindow
     from app4.onboarding import OnboardingOverlay
 

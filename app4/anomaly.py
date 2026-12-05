@@ -20,6 +20,8 @@ import subprocess
 
 import psutil
 
+from app4.strings import tr
+
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 # Ports that are normal to see LISTENING on a dev/desktop box.
@@ -63,7 +65,7 @@ def is_admin() -> bool:
 
 
 # ─── audits ──────────────────────────────────────────────────────────────────
-def audit_open_ports() -> list[dict]:
+def audit_open_ports(lang: str = "fa") -> list[dict]:
     findings: list[dict] = []
     seen: set[tuple[str, int]] = set()
     try:
@@ -91,23 +93,17 @@ def audit_open_ports() -> list[dict]:
         seen.add(key)
         findings.append({
             "id": f"port:{name}:{port}",
-            "title": f"پورت باز {port} — {name}",
+            "title": tr(lang, "an_port_title").format(port=port, name=name),
             "severity": "med",
-            "detail": (f"پروسه «{name}» (PID {pid}) روی پورت {port} گوش "
-                       "می‌دهد؛ هر برنامه‌ای روی این سیستم می‌تواند به آن "
-                       "وصل شود و اگر فایروال اجازه inbound بدهد، از شبکه "
-                       "هم قابل‌دسترس است. بدافزارها معمولاً بک‌دور روی "
-                       "پورت‌های غیرمعمول باز می‌کنند."),
-            "mitigation": ("۱) مطمئن شوید این پروسه را می‌شناسید (مسیر exe "
-                           "را در تب پروسه‌ها ببینید). ۲) اگر لازم نیست، "
-                           "پروسه را ببندید. ۳) قانون Block inbound برای "
-                           "این پورت بسازید."),
+            "detail": tr(lang, "an_port_detail").format(
+                name=name, pid=pid, port=port),
+            "mitigation": tr(lang, "an_port_fix"),
             "fix": ("block_port", str(port)),
         })
     return findings
 
 
-def audit_suspicious_outbound() -> list[dict]:
+def audit_suspicious_outbound(lang: str = "fa") -> list[dict]:
     findings: list[dict] = []
     seen: set[tuple[str, str, int]] = set()
     try:
@@ -141,59 +137,47 @@ def audit_suspicious_outbound() -> list[dict]:
         seen.add(key)
         findings.append({
             "id": f"out:{name}:{rip}:{rport}",
-            "title": f"اتصال خروجی مشکوک — {name} → {rip}:{rport}",
+            "title": tr(lang, "an_out_title").format(
+                name=name, ip=rip, port=rport),
             "severity": "high",
-            "detail": (f"پروسه «{name}» (PID {pid}) اتصال ESTABLISHED به "
-                       f"آی‌پی خارجی {rip}:{rport} دارد. پورت مقصد "
-                       "غیراستاندارد است — الگوی رایج C2/tunneling. اگر "
-                       "این برنامه برایش دلیل معتبر ندارید، ترافیک آن "
-                       "نباید بماند."),
-            "mitigation": ("۱) نام پروسه و مسیرش را بسنحید (تب پروسه‌ها → "
-                           "Inspect). ۲) اگر ناشناس است: Kill پروسه و اسکن "
-                           "آنتی‌ویروس کامل. ۳) قانون Block outbound برای "
-                           "آن exe بسازید."),
+            "detail": tr(lang, "an_out_detail").format(
+                name=name, pid=pid, ip=rip, port=rport),
+            "mitigation": tr(lang, "an_out_fix"),
             "fix": ("block_exe", name),
         })
     return findings
 
 
-def audit_security_services() -> list[dict]:
+def audit_security_services(lang: str = "fa") -> list[dict]:
     findings: list[dict] = []
     checks = [
-        ("WinDefend", "Windows Defender Antivirus",
-         "آنتی‌ویروس داخلی ویندوز؛ اگر خاموش باشد هیچ محافظت لحظه‌ای "
-         "علیک بدافزار ندارید.",
+        ("WinDefend", "Windows Defender Antivirus", "an_why_windefend",
          "Set-Service -Name WinDefend -StartupType Automatic; "
          "Start-Service WinDefend"),
-        ("MpsSvc", "Windows Defender Firewall",
-         "فایروال میزبان؛ خاموش‌بودن یعنی همه inbound ها بسته به پیکربندی "
-         "شبکه آزادند.",
+        ("MpsSvc", "Windows Defender Firewall", "an_why_firewall",
          "Set-Service -Name MpsSvc -StartupType Automatic; "
          "Start-Service MpsSvc"),
-        ("wuauserv", "Windows Update",
-         "به‌روزرسانی ویندوز؛ وصله‌های امنیتی نصفه می‌مانند و سیستم "
-         "آسیب‌پذیر می‌شود.",
+        ("wuauserv", "Windows Update", "an_why_update",
          "Set-Service -Name wuauserv -StartupType Manual; "
          "Start-Service wuauserv"),
     ]
-    for svc, label, why, fixcmd in checks:
+    for svc, label, why_key, fixcmd in checks:
         ok, out = _run(["sc", "query", svc], timeout=10)
         running = ok and "RUNNING" in out
         if not running:
             findings.append({
                 "id": f"svc:{svc}",
-                "title": f"سرویس امنیتی غیرفعال — {label}",
+                "title": tr(lang, "an_svc_title").format(label=label),
                 "severity": "high" if svc in ("WinDefend", "MpsSvc") else "med",
-                "detail": f"سرویس «{svc}» در حال اجرا نیست. {why}",
-                "mitigation": ("در services.msc سرویس را روی Automatic "
-                               "گذاشته و Start کنید؛ یا دکمه Auto-Fix را "
-                               "بزنید (نیاز به admin)."),
+                "detail": tr(lang, "an_svc_detail").format(
+                    svc=svc, why=tr(lang, why_key)),
+                "mitigation": tr(lang, "an_svc_fix"),
                 "fix": ("powershell", fixcmd),
             })
     return findings
 
 
-def audit_risky_paths() -> list[dict]:
+def audit_risky_paths(lang: str = "fa") -> list[dict]:
     """Processes running from Temp-like directories."""
     findings: list[dict] = []
     seen: set[str] = set()
@@ -211,17 +195,11 @@ def audit_risky_paths() -> list[dict]:
             seen.add(name.lower())
             findings.append({
                 "id": f"path:{name}",
-                "title": f"اجرای برنامه از پوشه موقت — {name}",
+                "title": tr(lang, "an_temp_title").format(name=name),
                 "severity": "high",
-                "detail": (f"پروسه «{name}» (PID {p.info.get('pid')}) از "
-                           "مسیر Temp اجرا می‌شود: "
-                           f"{exe}. اجرا از پوشه‌های موقت الگوی کلاسیک "
-                           "بدافزار/دراپر است؛ فایل‌های آنتی‌ویروس‌گریز "
-                           "معمولاً اینجا استخراج و اجرا می‌شوند."),
-                "mitigation": ("۱) پروسه را Kill کنید. ۲) فایل exe را با "
-                               "آنتی‌ویروس اسکن یا قرنطینه کنید. ۳) منبع "
-                               "اجرای آن (startup/scheduled task) را در "
-                               "Task Manager بررسی کنید."),
+                "detail": tr(lang, "an_temp_detail").format(
+                    name=name, pid=p.info.get("pid"), exe=exe),
+                "mitigation": tr(lang, "an_temp_fix"),
                 "fix": ("kill_process", name),
             })
         except Exception:
@@ -229,12 +207,12 @@ def audit_risky_paths() -> list[dict]:
     return findings
 
 
-def run_audit() -> list[dict]:
+def run_audit(lang: str = "fa") -> list[dict]:
     findings: list[dict] = []
-    findings += audit_security_services()
-    findings += audit_risky_paths()
-    findings += audit_suspicious_outbound()
-    findings += audit_open_ports()
+    findings += audit_security_services(lang)
+    findings += audit_risky_paths(lang)
+    findings += audit_suspicious_outbound(lang)
+    findings += audit_open_ports(lang)
     return findings
 
 

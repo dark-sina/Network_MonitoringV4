@@ -122,31 +122,29 @@ class DashboardTab(QWidget):
 
     # ── engine feed ───────────────────────────────────────────────────────
     # ── context menus (request #3) ─────────────────────────────────────
-    @staticmethod
-    def _card_tooltip(key: str) -> str:
-        tips = {
-            "dl": "نرخ دانلود لحظه‌ای کل سیستم — راست‌کلیک برای اکشن‌ها",
-            "ul": "نرخ آپلود لحظه‌ای کل سیستم — راست‌کلیک برای اکشن‌ها",
-            "cpu": "میانگین مصرف همه هسته‌ها — راست‌کلیک: پروسه‌ها، Game Boost",
-            "ram": "درصد حافظه مصرف‌شده — راست‌کلیک: پاک‌سازی RAM",
-        }
-        return tips.get(key, "")
+    def _card_tooltip(self, key: str) -> str:
+        return tr(self.main.lang, f"tip_{key}") if key in (
+            "dl", "ul", "cpu", "ram") else ""
 
     def _card_menu(self, card_widget, pos, key: str):
         menu = QMenu(self)
+        t = lambda k: tr(self.main.lang, k)
         if key in ("dl", "ul", "conn"):
-            menu.addAction("🛰 تست سرعت", lambda: self.main.goto("nav_speedtest"))
-            menu.addAction("📡 کپچر بسته‌ها", lambda: self.main.goto("nav_capture"))
-            menu.addAction("🧹 پاک‌سازی کش DNS",
+            menu.addAction(t("menu_speedtest"),
+                           lambda: self.main.goto("nav_speedtest"))
+            menu.addAction(t("menu_capture"),
+                           lambda: self.main.goto("nav_capture"))
+            menu.addAction(t("menu_flushdns"),
                            lambda: dns_manager.flush_dns_cache())
         if key in ("cpu", "ram"):
-            menu.addAction("🖥 پروسه‌ها", lambda: self.main.goto("nav_processes"))
+            menu.addAction(t("menu_processes"),
+                           lambda: self.main.goto("nav_processes"))
             menu.addAction("🎮 Game Boost", lambda: self.main.goto("nav_game"))
-            menu.addAction("🧹 پاک‌سازی RAM", lambda: game_boost.trim_ram())
-            menu.addAction("⚡ پلن High Performance",
+            menu.addAction(t("menu_trimram"), lambda: game_boost.trim_ram())
+            menu.addAction(t("menu_highperf"),
                            lambda: game_boost.set_high_power())
         menu.addSeparator()
-        menu.addAction("🔄 ریست نمودار", lambda: self.spark.reset())
+        menu.addAction(t("menu_reset_chart"), lambda: self.spark.reset())
         menu.exec(card_widget.mapToGlobal(pos))
 
     def on_snapshot(self, snap: dict):

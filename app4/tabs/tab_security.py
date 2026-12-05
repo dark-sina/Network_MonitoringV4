@@ -20,8 +20,12 @@ from app4.strings import tr
 class AnomalyWorker(QThread):
     done = Signal(list)
 
+    def __init__(self, lang: str = "fa", parent=None):
+        super().__init__(parent)
+        self.lang = lang
+
     def run(self):
-        self.done.emit(anomaly.run_audit())
+        self.done.emit(anomaly.run_audit(self.lang))
 
 
 class FixWorker(QThread):
@@ -141,7 +145,7 @@ class SecurityTab(QWidget):
             return
         t = lambda k: tr(self.main.lang, k)
         self.score_sub.setText("⏳ " + t("sec_audit_running"))
-        self._audit_worker = AnomalyWorker()
+        self._audit_worker = AnomalyWorker(self.main.lang)
         self._audit_worker.done.connect(self._audit_done)
         self._audit_worker.start()
 

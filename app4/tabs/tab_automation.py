@@ -23,29 +23,11 @@ from app4.ui_common import card, row_card, scroll_page
 
 TRIGGERS = ["cpu", "ram", "latency", "latency_gaming", "game_launch",
             "ssid_change", "timer", "foreign_bandwidth", "gaming_active"]
-TRIGGER_LABELS = {
-    "cpu": "🧠 CPU بالاتر از", "ram": "💾 RAM بالاتر از",
-    "latency": "📶 پینگ بالاتر از",
-    "latency_gaming": "📶 پینگ بالای ۸۰ms حین بازی",
-    "game_launch": "🎮 وقتی بازی (لیست سفید) اجرا شد",
-    "ssid_change": "📶 وقتی شبکه وای‌فای عوض شد", "timer": "⏰ هر روز ساعت",
-    "foreign_bandwidth": "🚨 اتصال خارجی پرترافیک (Mbps)",
-    "gaming_active": "🎮 وقتی جلسه بازی فعال شد",
-}
+# Labels live in app4.strings as "at_<kind>" / "then_<kind>" so the rule
+# builder follows the UI language like everything else.
 ACTIONS = ["notify", "game_boost_ultimate", "game_boost", "trim_ram",
            "flush_dns", "stealth_on", "stealth_off", "power_ultimate",
            "power_high", "suspend_updaters", "throttle_background"]
-ACTION_LABELS = {
-    "notify": "🔔 اعلان بفرست",
-    "game_boost_ultimate": "🚀 بوست کامل + پلن Ultimate",
-    "game_boost": "🎮 Game Boost کامل",
-    "trim_ram": "🧹 پاک‌سازی RAM", "flush_dns": "🌐 پاک‌سازی کش DNS",
-    "stealth_on": "🛡 Stealth روشن", "stealth_off": "🛡 Stealth خاموش",
-    "power_ultimate": "⚡ پلن Ultimate Performance",
-    "power_high": "⚡ پلن High Performance",
-    "suspend_updaters": "⏸ تعلیق آپدیترهای پس‌زمینه",
-    "throttle_background": "📉 محدودکردن پهنای‌باند پس‌زمینه",
-}
 
 
 class AutomationTab(QWidget):
@@ -72,7 +54,7 @@ class AutomationTab(QWidget):
         row1 = QHBoxLayout()
         self.when_combo = QComboBox()
         for k in TRIGGERS:
-            self.when_combo.addItem(TRIGGER_LABELS[k], k)
+            self.when_combo.addItem(t(f"at_{k}"), k)
         self.when_combo.currentIndexChanged.connect(self._sync_value_field)
         self.value_edit = QLineEdit("90")
         self.value_unit = QLabel("%")
@@ -89,7 +71,7 @@ class AutomationTab(QWidget):
         row2 = QHBoxLayout()
         self.then_combo = QComboBox()
         for k in ACTIONS:
-            self.then_combo.addItem(ACTION_LABELS[k], k)
+            self.then_combo.addItem(t(f"then_{k}"), k)
         add = QPushButton("➕ " + t("add"))
         add.setObjectName("Primary")
         add.clicked.connect(self._add_rule)
@@ -187,8 +169,8 @@ class AutomationTab(QWidget):
             self.rules_list.addItem(item)
         self.rules_list.blockSignals(False)
 
-    @staticmethod
-    def _describe(r: dict) -> str:
+    def _describe(self, r: dict) -> str:
+        t = lambda k: tr(self.main.lang, k)
         trig = r["trigger"]
         kind = trig.get("kind")
         if kind in ("cpu", "ram", "latency", "latency_gaming",
@@ -196,13 +178,12 @@ class AutomationTab(QWidget):
             unit = ("Mbps" if kind == "foreign_bandwidth"
                     else "ms" if kind in ("latency", "latency_gaming")
                     else "%")
-            cond = (f"{TRIGGER_LABELS.get(kind, kind)} "
-                    f"{trig.get('value', 90)}{unit}")
+            cond = f"{t(f'at_{kind}')} {trig.get('value', 90)}{unit}"
         elif kind == "timer":
-            cond = f"{TRIGGER_LABELS[kind]} {trig.get('time', '08:00')}"
+            cond = f"{t('at_timer')} {trig.get('time', '08:00')}"
         else:
-            cond = TRIGGER_LABELS.get(kind, kind)
-        return f"{cond}  →  {ACTION_LABELS.get(r['action']['kind'], '?')}"
+            cond = t(f"at_{kind}") if kind else "?"
+        return f"{cond}  →  {t('then_' + str(r['action']['kind']))}"
 
     def _load_presets(self):
         """Add the out-of-the-box profiles (idempotent by rule name)."""

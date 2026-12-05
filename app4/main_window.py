@@ -93,7 +93,8 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1100, 700)
         self.resize(settings.get("window", {}).get("w", 1180),
                     settings.get("window", {}).get("h", 720))
-        self.setLayoutDirection(Qt.RightToLeft)
+        self.setLayoutDirection(Qt.RightToLeft if self.lang == "fa"
+                                else Qt.LeftToRight)
         self.apply_theme(settings.get("theme", "dark"))
         self._tour: OnboardingOverlay | None = None
 
@@ -389,7 +390,7 @@ class MainWindow(QMainWindow):
         from app4 import notifier
         channels = self.settings.get("channels", [])
         if channels:
-            notifier.send_all(channels, text)
+            notifier.send_all(channels, text, self.lang)
 
     def start_tour(self, force: bool = False):
         """Launch onboarding overlay (auto on first run, manual later)."""
@@ -432,7 +433,8 @@ class MainWindow(QMainWindow):
         th = dict(self.settings.get("notify_events", {}))
         self.engine = engine_mod.MonitorEngine(
             interval=float(self.settings.get("interval", 2.0)),
-            thresholds={"cpu_total": th.get("cpu"), "ram_used": th.get("ram")})
+            thresholds={"cpu_total": th.get("cpu"), "ram_used": th.get("ram")},
+            lang=self.lang)
         self.engine.snapshot.connect(self._on_snapshot)
         self.engine.snapshot.connect(self._record_history)
         self.engine.threshold_hit.connect(self._on_threshold)

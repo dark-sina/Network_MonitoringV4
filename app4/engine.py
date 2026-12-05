@@ -25,6 +25,7 @@ from PySide6.QtCore import QThread, Signal
 
 from app4 import notifier
 from app4 import procmon
+from app4.strings import tr
 
 
 class EngineSnapshot(dict):
@@ -40,9 +41,10 @@ class MonitorEngine(QThread):
     notify_done = Signal(list)     # [(name, ok, detail), ...] from worker
 
     def __init__(self, interval: float = 2.0, thresholds: dict | None = None,
-                 parent=None):
+                 parent=None, lang: str = "fa"):
         super().__init__(parent)
         self.interval = max(0.5, float(interval))
+        self.lang = lang
         self.thresholds = thresholds or {}
         self._stop = False
         self._last_snap: EngineSnapshot | None = None
@@ -148,24 +150,24 @@ class MonitorEngine(QThread):
             ram_total_gb=round(vm.total / 2**30, 2),
             dl=dl,
             ul=ul,
-            uptime=self._fmt_uptime(time.time() - boot),
+            uptime=self._fmt_uptime(time.time() - boot, self.lang),
             top=top,
             host=socket.gethostname(),
             host_ip=host_ip,
         )
 
     @staticmethod
-    def _fmt_uptime(seconds: float) -> str:
+    def _fmt_uptime(seconds: float, lang: str = "fa") -> str:
         s = int(seconds)
         d, s = divmod(s, 86400)
         h, s = divmod(s, 3600)
         m, s = divmod(s, 60)
         parts = []
         if d:
-            parts.append(f"{d} روز")
+            parts.append(f"{d} {tr(lang, 'up_day')}")
         if h:
-            parts.append(f"{h} ساعت")
-        parts.append(f"{m} دقیقه")
+            parts.append(f"{h} {tr(lang, 'up_hour')}")
+        parts.append(f"{m} {tr(lang, 'up_min')}")
         return " ".join(parts)
 
     # ── thresholds ─────────────────────────────────────────────────────
@@ -174,7 +176,9 @@ class MonitorEngine(QThread):
     def _check_thresholds(self, snap: EngineSnapshot):
         th = self.thresholds or {}
         now = time.time()
-        for key, label in (("cpu_total", "پردازنده"), ("ram_used", "حافظه")):
+        labels = {"cpu_total": tr(self.lang, "metric_cpu"),
+                  "ram_used": tr(self.lang, "metric_ram")}
+        for key, label in labels.items():
             limit = th.get(key)
             if not limit or snap[key] < float(limit):
                 continue
@@ -183,15 +187,19 @@ class MonitorEngine(QThread):
             self._alert_cooldown[key] = now
             self.threshold_hit.emit(label, float(snap[key]), float(limit))
             if self._channels:
-                text = (f"🚨 <b>{label}</b> بالای حد آستانه\n"
-                        f"میزان: {snap[key]:.0f}% — حد: {float(limit):.0f}%\n"
-                        f"سیستم: {host_fqdn()}\n"
-                        f"ساعت: {snap['time']}")
-                self.notify_done.emit(notifier.send_all(self._channels, text))
+                text = (f"🚨 <b>{label}</b> {tr(self.lang, 'alert_threshold')}\n"
+                        + tr(self.lang, "alert_value").format(
+                            value=f"{snap[key]:.0f}", limit=f"{float(limit):.0f}")
+                        + "\n" + tr(self.lang, "alert_host").format(
+                            host=host_fqdn())
+                        + "\n" + tr(self.lang, "alert_time").format(
+                            time=snap["time"]))
+                self.notify_done.emit(
+                    notifier.send_all(self._channels, text, self.lang))
 
     def _send_status(self, snap: EngineSnapshot):
         """Build the status text and push it through all channels."""
-        text = (f"📡 <b>نظارتگر شبکه v4</b>\n"
+        text = (f"📡 <b>{tr(self.lang, 'app_title')} v4</b>\n"
                 f"🖥 {host_fqdn()}\n"
                 f"⏱ {snap['time']}\n"
                 f"🧠 CPU: {snap['cpu_total']}%   💾 RAM: {snap['ram_used']}%\n"
@@ -200,7 +208,7 @@ class MonitorEngine(QThread):
         if not self._channels:
             self.notify_done.emit([])
             return
-        self.notify_done.emit(notifier.send_all(self._channels, text))
+        self.notify_done.emit(notifier.send_all(self._channels, text, self.lang))
 
 
 def host_fqdn() -> str:

@@ -63,9 +63,7 @@ class ProcessesTab(QWidget):
         self.cores_lbl = QLabel(
             f"{self._sampler.cores} cores — CPU% normalized (100% = all cores)")
         self.cores_lbl.setObjectName("Muted")
-        self.cores_lbl.setToolTip(
-            "CPU% هر پروسه روی مجموع هسته‌های منطقی نرمال شده است "
-            "(100% = همه هسته‌ها کاملاً اشغال).")
+        self.cores_lbl.setToolTip(t("proc_cpu_hint"))
         kill = QPushButton("☠ " + t("proc_kill"))
         kill.setObjectName("Danger")
         kill.clicked.connect(self._terminate_selected)
@@ -113,9 +111,12 @@ class ProcessesTab(QWidget):
                 continue
             row_i = self.table.rowCount()
             self.table.insertRow(row_i)
+            # LRM keeps "512 MB" in order inside the RTL layout.
             vals = [f"{r['name']}", str(r["pid"]), f"{r['cpu']:.1f}",
-                    f"{r['ram_mb']:,.0f} MB", f"{r['ram_pct']:.1f}%",
-                    fmt_speed(r["read_bps"]), fmt_speed(r["write_bps"]),
+                    f"\u202a{r['ram_mb']:,.0f} MB\u202c",
+                    f"{r['ram_pct']:.1f}%",
+                    f"\u202a{fmt_speed(r['read_bps'])}\u202c",
+                    f"\u202a{fmt_speed(r['write_bps'])}\u202c",
                     str(r["conns"])]
             numeric = {2: r["cpu"], 3: r["ram_mb"], 4: r["ram_pct"],
                        5: r["read_bps"], 6: r["write_bps"], 7: r["conns"]}
@@ -218,7 +219,7 @@ class ProcessesTab(QWidget):
                                      f"{r['status']} ({r['status_fa']})"]):
                 tbl.setItem(row_i, c, QTableWidgetItem(val))
         lay.addWidget(tbl)
-        close = QPushButton("بستن")
+        close = QPushButton(tr(self.main.lang, "close"))
         close.clicked.connect(dlg.accept)
         lay.addWidget(close)
         dlg.exec()

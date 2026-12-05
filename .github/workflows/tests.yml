@@ -44,6 +44,9 @@ jobs:
       - name: Headless UI regression check
         run: python scripts/_check_language_switch.py
 
+      - name: No hard-coded Persian left in English mode
+        run: python scripts/_check_no_persian.py
+
       - name: No page overflows its viewport
         run: python scripts/_check_layout.py 1280 860
 

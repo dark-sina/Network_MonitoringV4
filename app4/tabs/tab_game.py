@@ -465,8 +465,9 @@ class GameBoostTab(QWidget):
             self.catalog_table.insertRow(r)
             self.catalog_table.setItem(r, 0, QTableWidgetItem(name))
             self.catalog_table.setItem(r, 1, QTableWidgetItem(exe))
-            self.catalog_table.setItem(
-                r, 2, QTableWidgetItem(f"{ram_mb:,.0f} MB" if ram_mb else "—"))
+            # LRM-wrapped so the RTL layout keeps "2,581 MB", not "MB 2,581".
+            ram_txt = f"\u202a{ram_mb:,.0f} MB\u202c" if ram_mb else "—"
+            self.catalog_table.setItem(r, 2, QTableWidgetItem(ram_txt))
 
     def _pick_exe_from_catalog(self) -> str:
         row = self.catalog_table.currentRow()

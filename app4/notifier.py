@@ -21,6 +21,7 @@ import urllib.parse
 import urllib.request
 
 from app4 import __version__
+from app4.strings import tr
 
 USER_AGENT = f"NetworkMonitor/{__version__} Notifier"
 
@@ -59,34 +60,34 @@ def _proxy_handler(proxy: str):
     return urllib.request.ProxyHandler({"http": proxy, "https": proxy})
 
 
-def _friendly(exc: Exception) -> str:
-    """Convert network errors to short Persian messages."""
+def _friendly(exc: Exception, lang: str = "fa") -> str:
+    """Convert network errors to a short, localized message."""
     s = str(exc)
     if "timed out" in s or "timeout" in s.lower():
-        return "اتصال timeout شد — اینترنت یا پروکسی در دسترس نیست"
+        return tr(lang, "nt_timeout")
     if "Connection" in s and "refused" in s:
-        return "اتصال رد شد — آدرس/پورت اشتباه است یا فیلتر است"
+        return tr(lang, "nt_refused")
     if "getaddrinfo" in s or "Name or service" in s or "temporary failure" in s.lower():
-        return "آدرس سرور resolve نشد — DNS مشکل دارد"
+        return tr(lang, "nt_dns")
     if "CERTIFICATE" in s.upper():
-        return "خطای گواهی SSL"
+        return tr(lang, "nt_ssl")
     if "401" in s or "Unauthorized" in s:
-        return "توکن نامعتبر است (401)"
+        return tr(lang, "nt_401")
     if "404" in s:
-        return "شناسه چت یا آدرس اشتباه است (404)"
+        return tr(lang, "nt_404")
     if "429" in s:
-        return "محدودیت ارسال (429) — کمی بعد دوباره تلاش کنید"
-    return s[:200] or "خطای ناشناخته در ارسال"
+        return tr(lang, "nt_429")
+    return s[:200] or tr(lang, "nt_unknown")
 
 
 # ─── Channel senders ────────────────────────────────────────────────────────
 
-def send_bale(cfg: dict, text: str) -> dict:
+def send_bale(cfg: dict, text: str, lang: str = "fa") -> dict:
     """Bale messenger bot API (https://tapi.bale.ai)."""
     token = (cfg.get("token") or "").strip()
     chat = str(cfg.get("chat") or "").strip()
     if not token or not chat:
-        raise NotifierError("توکن و شناسه چت الزامی است")
+        raise NotifierError(tr(lang, "nt_need_token"))
     return _http_post_json(
         f"https://tapi.bale.ai/bot{token}/sendMessage",
         {"chat_id": chat, "text": text, "parse_mode": "HTML"},
@@ -94,12 +95,12 @@ def send_bale(cfg: dict, text: str) -> dict:
     )
 
 
-def send_eitaa(cfg: dict, text: str) -> dict:
+def send_eitaa(cfg: dict, text: str, lang: str = "fa") -> dict:
     """Eitaa messenger bot API (https://eitaayar.ir)."""
     token = (cfg.get("token") or "").strip()
     chat = str(cfg.get("chat") or "").strip()
     if not token or not chat:
-        raise NotifierError("توکن و شناسه چت الزامی است")
+        raise NotifierError(tr(lang, "nt_need_token"))
     return _http_post_json(
         f"https://eitaayar.ir/api/{token}/sendMessage",
         {"chat_id": chat, "text": text},
@@ -107,12 +108,12 @@ def send_eitaa(cfg: dict, text: str) -> dict:
     )
 
 
-def send_telegram(cfg: dict, text: str) -> dict:
+def send_telegram(cfg: dict, text: str, lang: str = "fa") -> dict:
     """Telegram bot API — supports SOCKS5/HTTP proxy for filtered regions."""
     token = (cfg.get("token") or "").strip()
     chat = str(cfg.get("chat") or "").strip()
     if not token or not chat:
-        raise NotifierError("توکن و شناسه چت الزامی است")
+        raise NotifierError(tr(lang, "nt_need_token"))
     return _http_post_json(
         f"https://api.telegram.org/bot{token}/sendMessage",
         {"chat_id": chat, "text": text, "parse_mode": "HTML"},
@@ -120,10 +121,10 @@ def send_telegram(cfg: dict, text: str) -> dict:
     )
 
 
-def send_webhook(cfg: dict, text: str) -> dict:
+def send_webhook(cfg: dict, text: str, lang: str = "fa") -> dict:
     url = (cfg.get("url") or "").strip()
     if not url:
-        raise NotifierError("آدرس وب‌هوک الزامی است")
+        raise NotifierError(tr(lang, "nt_need_url"))
     return _http_post_json(
         url,
         {"content": text, "text": text, "message": text, "app": "NetworkMonitor",
@@ -132,22 +133,22 @@ def send_webhook(cfg: dict, text: str) -> dict:
     )
 
 
-def send_email(cfg: dict, text: str) -> dict:
+def send_email(cfg: dict, text: str, lang: str = "fa") -> dict:
     host = (cfg.get("smtp_host") or "").strip()
     if not host:
-        raise NotifierError("سرور SMTP الزامی است")
+        raise NotifierError(tr(lang, "nt_need_smtp"))
     port = int(cfg.get("smtp_port") or 587)
     user = (cfg.get("smtp_user") or "").strip()
     password = (cfg.get("smtp_pass") or "")
     to = [a.strip() for a in (cfg.get("smtp_to") or "").split(",") if a.strip()]
     use_tls = bool(cfg.get("smtp_tls", True))
     if not to or not user:
-        raise NotifierError("گیرنده و نام کاربری الزامی است")
+        raise NotifierError(tr(lang, "nt_need_rcpt"))
     msg = (
         "From: Network Monitor <" + user + ">\r\n"
         "To: " + ", ".join(to) + "\r\n"
         "Subject: =?utf-8?B?"
-        + base64.b64encode("گزارش نظارتگر شبکه".encode()).decode()
+        + base64.b64encode(tr(lang, "mail_subject").encode()).decode()
         + "?=\r\n"
         "MIME-Version: 1.0\r\n"
         "Content-Type: text/plain; charset=utf-8\r\n"
@@ -170,7 +171,7 @@ def send_email(cfg: dict, text: str) -> dict:
     except NotifierError:
         raise
     except Exception as exc:
-        raise NotifierError(_friendly(exc)) from exc
+        raise NotifierError(_friendly(exc, lang)) from exc
     return {"ok": True}
 
 
@@ -183,23 +184,24 @@ SENDERS = {
 }
 
 
-def send_text(cfg: dict, text: str) -> dict:
+def send_text(cfg: dict, text: str, lang: str = "fa") -> dict:
     """Dispatch a text message through the channel described by ``cfg``."""
     kind = (cfg.get("kind") or "").strip().lower()
     sender = SENDERS.get(kind)
     if sender is None:
-        raise NotifierError(f"نوع کانال ناشناخته: {kind}")
-    return sender(cfg, text)
+        raise NotifierError(tr(lang, "nt_bad_kind").format(kind=kind))
+    return sender(cfg, text, lang)
 
 
-def send_all(channels: list[dict], text: str) -> list[tuple[str, bool, str]]:
+def send_all(channels: list[dict], text: str,
+             lang: str = "fa") -> list[tuple[str, bool, str]]:
     """Send to every enabled channel; returns [(name, ok, detail), ...]."""
     results = []
     for ch in channels:
         if not ch.get("enabled", True):
             continue
         try:
-            send_text(ch, text)
+            send_text(ch, text, lang)
             results.append((ch.get("name") or ch.get("kind"), True, "OK"))
         except NotifierError as exc:
             results.append((ch.get("name") or ch.get("kind"), False, str(exc)))

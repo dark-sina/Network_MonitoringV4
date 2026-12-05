@@ -98,7 +98,10 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName("NetworkMonitor4")
-    app.setLayoutDirection(Qt.RightToLeft)
+    # English UI reads left-to-right; Persian stays RTL.
+    _lang = settings_mod.load_settings().get("language", "fa")
+    app.setLayoutDirection(Qt.RightToLeft if _lang == "fa"
+                           else Qt.LeftToRight)
 
     icon_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                              "app_icon.ico")

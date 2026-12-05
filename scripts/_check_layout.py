@@ -55,6 +55,8 @@ def main() -> int:
 
     app = QApplication([])
     from app4 import settings as settings_mod
+    # MainWindow.closeEvent saves settings; a check must never do that.
+    settings_mod.save_settings = lambda *a, **k: None
     from app4.main_window import MainWindow
 
     restricted = "restricted" in sys.argv

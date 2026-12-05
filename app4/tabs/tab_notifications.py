@@ -41,8 +41,11 @@ class NotificationsTab(QWidget):
         form.setLabelAlignment(Qt.AlignRight)
 
         self.ch_kind = QComboBox()
-        self.ch_kind.addItems(["Bale (بله)", "Eitaa (ایتا)", "Telegram",
-                               "Webhook", "Email (SMTP)"])
+        fa = getattr(self.main, "lang", "fa") == "fa"
+        self.ch_kind.addItems([
+            "Bale (بله)" if fa else "Bale",
+            "Eitaa (ایتا)" if fa else "Eitaa",
+            "Telegram", "Webhook", "Email (SMTP)"])
         self.ch_name = QLineEdit()
         self.ch_token = QLineEdit(); self.ch_token.setEchoMode(QLineEdit.Password)
         self.ch_chat = QLineEdit()
@@ -204,7 +207,7 @@ class NotificationsTab(QWidget):
         ch = chs[row]
         self.log(f"🧪 {ch.get('name', '?')} …")
         try:
-            notifier.send_text(ch, f"🧪 {t('app_title')} — test")
+            notifier.send_text(ch, f"🧪 {t('app_title')} — test", self.main.lang)
             self.log(f"✅ {ch.get('name', '?')} — {t('test_ok')}")
         except notifier.NotifierError as exc:
             self.log(f"❌ {ch.get('name', '?')} — {exc}")
