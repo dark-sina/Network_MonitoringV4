@@ -43,3 +43,6 @@ jobs:
 
       - name: Headless UI regression check
         run: python scripts/_check_language_switch.py
+
+      - name: No page overflows its viewport
+        run: python scripts/_check_layout.py 1280 860

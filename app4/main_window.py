@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QStackedWidget, QVBoxLayout, QWidget,
 )
 
+from app4 import __version__
 from app4 import automation as automation_mod
 from app4 import engine as engine_mod
 from app4 import settings as settings_mod
@@ -65,7 +66,8 @@ class MainWindow(QMainWindow):
         except Exception:
             self.history = None
 
-        self.setWindowTitle(f"{self.T('app_title')} v4.0")
+        # One source of truth for the version: app4.__version__.
+        self.setWindowTitle(f"{self.T('app_title')} v{__version__}")
         # Embedded map (GeoIP) loads online basemaps from inside Chromium;
         # WebEngine's default UA advertises "QtWebEngine" which some tile
         # CDNs (Google) reject with 403. Present a stock Chrome UA.
@@ -141,7 +143,7 @@ class MainWindow(QMainWindow):
         logo = QLabel(f"📡 {self.T('app_title')}")
         logo.setObjectName("H1")
         outer.addWidget(logo)
-        ver = QLabel("v4.0 — Qt")
+        ver = QLabel(f"v{__version__} — Qt")
         ver.setObjectName("Muted")
         outer.addWidget(ver)
         outer.addSpacing(10)

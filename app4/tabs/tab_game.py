@@ -16,13 +16,14 @@ import os
 import psutil
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
-    QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
+    QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QWidget,
 )
 
 from app4 import game_boost as gb
 from app4.strings import tr
-from app4.ui_common import card, row_card, scroll_page
+from app4.ui_common import card, scroll_page
 
 
 class GameDetectWorker(QThread):
@@ -81,6 +82,36 @@ class InstalledScanWorker(QThread):
             return m.group(0) if m else ""
         except Exception:
             return ""
+
+
+def _row(*widgets) -> QHBoxLayout:
+    """A left-packed horizontal row (kept small so tabs stay within a page)."""
+    row = QHBoxLayout()
+    row.setContentsMargins(0, 0, 0, 0)
+    for w in widgets:
+        row.addWidget(w, 0)
+    row.addStretch(1)
+    return row
+
+
+def _dedupe_by_exe(rows, sum_ram: bool = False) -> list[tuple[str, str, float]]:
+    """Collapse (name, exe, ram) rows to one per executable path.
+
+    Windows paths are case-insensitive, so the key is normcased+absolute;
+    ``sum_ram`` adds the memory of sibling processes instead of keeping the
+    first one (a browser with ten helpers really does use that much).
+    """
+    merged: dict[str, list] = {}
+    for name, exe, ram in rows:
+        key = os.path.normcase(os.path.abspath(exe))
+        if key in merged:
+            if sum_ram:
+                merged[key][2] += ram
+            continue
+        merged[key] = [name or os.path.basename(exe), exe, ram]
+    out = [(n, e, r) for n, e, r in merged.values()]
+    out.sort(key=lambda row: row[2], reverse=True)
+    return out
 
 
 class RunningAppsWorker(QThread):
@@ -150,7 +181,7 @@ class GameBoostTab(QWidget):
         self.main = main
         self._workers: list[QThread] = []
         self._stopped_services: list[str] = []
-        self._catalog: list[tuple[str, str]] = []   # (name, exe) merged
+        self._catalog: list[tuple[str, str, float]] = []   # (name, exe, ram)
         self._build()
         self._scan()
         self._load_whitelist()
@@ -164,9 +195,19 @@ class GameBoostTab(QWidget):
         v.setSpacing(14)
 
         # bundle / status card
-        bundle, bl = row_card()
+        # Two rows, not one: hint + five long Persian button labels needed
+        # ~1200px in a single row, which pushed the whole page past the
+        # viewport and clipped the left edge in RTL.
+        bundle = QFrame(objectName="Card")
+        bv = QVBoxLayout(bundle)
+        bv.setContentsMargins(16, 12, 16, 12)
+        bv.setSpacing(10)
         self.status = QLabel(t("gb_hint"))
         self.status.setObjectName("Muted")
+        # The hint is a full sentence; without wrapping its minimum width pushes
+        # the whole page wider than the viewport and the left edge gets clipped.
+        self.status.setWordWrap(True)
+        self.status.setMinimumWidth(160)
         self.scan_btn = QPushButton("🎮 " + t("gb_scan"))
         self.scan_btn.setObjectName("Primary")
         self.scan_btn.clicked.connect(self._scan)
@@ -180,8 +221,14 @@ class GameBoostTab(QWidget):
         full = QPushButton("🚀 " + t("gb_full"))
         full.setObjectName("Primary")
         full.clicked.connect(self._full_boost)
-        for w in (self.status, self.scan_btn, inst, trim, power, full):
-            bl.addWidget(w)
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(0, 0, 0, 0)
+        bottom.addWidget(self.scan_btn, 0)
+        bottom.addWidget(full, 0)
+        bottom.addStretch(1)
+        bv.addWidget(self.status)
+        bv.addLayout(bottom)
+        bv.addLayout(_row(inst, trim, power))
         v.addWidget(bundle)
 
         # running games table + actions
@@ -198,6 +245,8 @@ class GameBoostTab(QWidget):
         self.table.setWordWrap(False)
         cl.addWidget(self.table)
 
+        # Two lines on purpose: ten controls in one row needed ~1160 px, so at
+        # 1280x860 the row (and the page) overflowed and clipped in RTL.
         actions = QHBoxLayout()
         tier_lbl = QLabel(t("gb_tier") + ":")
         self.tier_box = QComboBox()
@@ -228,10 +277,16 @@ class GameBoostTab(QWidget):
         deprio_btn.setToolTip(t("gb_deprio_tip"))
         deprio_btn.clicked.connect(lambda: self._action("deprioritize"))
         for w in (tier_lbl, self.tier_box, io_lbl, self.io_box, boost1,
-                  wl_btn, throttle_lbl, self.throttle_in, throttle_btn,
-                  deprio_btn):
+                  wl_btn):
             actions.addWidget(w)
+        actions.addStretch(1)
         cl.addLayout(actions)
+
+        actions2 = QHBoxLayout()
+        for w in (throttle_lbl, self.throttle_in, throttle_btn, deprio_btn):
+            actions2.addWidget(w)
+        actions2.addStretch(1)
+        cl.addLayout(actions2)
         v.addWidget(card1, 2)
 
         # universal app picker (request #4)
@@ -355,7 +410,9 @@ class GameBoostTab(QWidget):
 
     def _installed(self, items):
         t = lambda k: tr(self.main.lang, k)
-        self._catalog = list(items)
+        # One row per executable: several start-menu entries can point at the
+        # same exe, and duplicates made the picker look broken.
+        self._catalog = _dedupe_by_exe([(n, e, 0.0) for n, e in items])
         if not items:
             self.status.setText("😴 " + t("gb_nogame"))
             return
@@ -366,8 +423,17 @@ class GameBoostTab(QWidget):
 
     def _running_catalog(self, rows):
         t = lambda k: tr(self.main.lang, k)
-        self._running_rows = [(r["name"], r["exe"]) for r in rows
-                              if r.get("exe")]
+        # gb.list_running_apps() returns one row per PROCESS, so Spotify with
+        # three helpers appeared three times. Collapse to one row per exe and
+        # sum the memory, which is the number the user cares about.
+        merged: list[tuple[str, str, float]] = []
+        for r in rows:
+            exe = (r.get("exe") or "").strip()
+            if not exe:
+                continue
+            merged.append((r.get("name") or os.path.basename(exe), exe,
+                           float(r.get("ram_mb") or 0.0)))
+        self._running_rows = _dedupe_by_exe(merged, sum_ram=True)
         if self.pick_src.currentIndex() == 0:
             self._filter_catalog()
 
@@ -380,15 +446,16 @@ class GameBoostTab(QWidget):
         else:
             items = list(getattr(self, "_running_rows", []))
         if query:
-            items = [(n, e) for (n, e) in items
+            items = [(n, e, r) for (n, e, r) in items
                      if query in n.lower() or query in e.lower()]
         self.catalog_table.setRowCount(0)
-        for name, exe in items[:200]:
+        for name, exe, ram_mb in items[:200]:
             r = self.catalog_table.rowCount()
             self.catalog_table.insertRow(r)
             self.catalog_table.setItem(r, 0, QTableWidgetItem(name))
             self.catalog_table.setItem(r, 1, QTableWidgetItem(exe))
-            self.catalog_table.setItem(r, 2, QTableWidgetItem("—"))
+            self.catalog_table.setItem(
+                r, 2, QTableWidgetItem(f"{ram_mb:,.0f} MB" if ram_mb else "—"))
 
     def _pick_exe_from_catalog(self) -> str:
         row = self.catalog_table.currentRow()

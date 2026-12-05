@@ -1,5 +1,6 @@
 """app4.tabs.tab_history — history & reports (reads the v3 HistoryDB)."""
 import datetime
+import time
 
 from PySide6.QtWidgets import (
     QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget,
@@ -42,9 +43,20 @@ class HistoryTab(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         lay.addWidget(self.table, 1)
+        self._last_refresh = 0.0
+        # Fill immediately: the DB usually already holds rows, and an empty
+        # table until the user finds the refresh button reads as "no history".
+        self.refresh()
+
+    def showEvent(self, event):
+        """Re-read when the tab is opened again, but not on every switch."""
+        super().showEvent(event)
+        if time.time() - self._last_refresh > 30:
+            self.refresh()
 
     def refresh(self):
         t = lambda k: tr(self.main.lang, k)
+        self._last_refresh = time.time()
         db = self._db
         if db is None:
             self.status.setText("—" + t("hist_none"))
