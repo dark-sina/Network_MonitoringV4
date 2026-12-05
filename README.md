@@ -108,6 +108,25 @@ startup is much faster than one-file). The spec bundles `app_icon.ico`,
 Note on size: the folder is ~650 MB because Qt WebEngine (`Qt6WebEngineCore.dll`,
 ~195 MB) ships with it for the GeoIP map. Dropping it would mean dropping the map.
 
+### Single-file installer
+
+```bash
+.venv\Scripts\python.exe scripts\make_installer.py            # build exe + setup
+.venv\Scripts\python.exe scripts\make_installer.py --skip-build  # reuse dist\NetworkMonitor4
+```
+
+Runs PyInstaller and then [Inno Setup](https://jrsoftware.org/isinfo.php)
+(`winget install --id JRSoftware.InnoSetup -e --source winget`) on
+`installer/NetworkMonitor.iss`, producing `dist\NetworkMonitor-Setup-<version>.exe`
+(~180 MB, LZMA2). That name is what the built-in updater downloads, so release
+assets must use it.
+
+The installer is per-user by default (no UAC prompt to install; an
+administrator can choose "all users"), adds Start-menu/uninstall entries, an
+optional desktop shortcut and an optional run-at-sign-in entry. Uninstalling
+leaves `%APPDATA%\NetworkMonitor4` and `netmon_history.db` alone — they are the
+user's settings, PIN and history.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Change that file if you want different terms.
