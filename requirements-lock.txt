@@ -1,0 +1,56 @@
+# Fully pinned snapshot of a verified working environment.
+#
+#   Windows 10/11 · Python 3.15 · 28 packages · `pip check` clean
+#
+# Use this when you need an EXACT reproduction (same versions that passed the
+# 59 tests and built the exe):
+#
+#   py -3.15 -m venv .venv
+#   .venv\Scripts\python.exe -m pip install --upgrade pip
+#   .venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+#
+# requirements.txt stays the human-readable list (version ranges + why each
+# dependency is there). This file is generated with `pip freeze` and is only
+# for reproducibility — edit requirements.txt, then re-freeze.
+#
+# Offline installs (keep the wheels on a USB stick):
+#   .venv\Scripts\python.exe -m pip download -r requirements-lock.txt -d wheels
+#   .venv\Scripts\python.exe -m pip install --no-index --find-links wheels -r requirements-lock.txt
+
+# ── GUI ────────────────────────────────────────────────────────────────
+PySide6==6.12.1
+PySide6_Essentials==6.12.1
+PySide6_Addons==6.12.1
+PySide6_WebEngine==6.12.1.140
+PySide6_Pdf==6.12.1.140
+shiboken6==6.12.1
+
+# ── system / network sampling ──────────────────────────────────────────
+psutil==7.2.2
+
+# ── legacy netmon library dependencies ─────────────────────────────────
+customtkinter==6.0.0
+matplotlib==3.11.2
+numpy==2.5.5
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+kiwisolver==1.5.1
+pyparsing==3.3.3
+python-dateutil==4.0.0
+six==1.17.0
+packaging==26.4
+darkdetect==0.8.0
+tzdata==2026.6
+
+# ── tray icon ──────────────────────────────────────────────────────────
+pystray==0.19.5
+pillow==13.0.0
+
+# ── packaging the exe ──────────────────────────────────────────────────
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+altgraph==0.17.5
+pefile==2024.8.26
+pywin32-ctypes==0.2.3
+setuptools==84.2.1
