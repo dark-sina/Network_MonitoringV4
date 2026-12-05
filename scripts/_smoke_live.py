@@ -85,6 +85,11 @@ def main() -> int:
     pump(app, 0.3)
 
     print("history throttle")
+    # Use a throwaway database: a smoke test must not append fake rows to the
+    # user's real traffic history.
+    import tempfile
+    from netmon.history_db import HistoryDB
+    win.history = HistoryDB(os.path.join(tempfile.mkdtemp(), "smoke.db"))
     before = len(win.history.bandwidth_since(86400)) if win.history else 0
     snapd = {"dl": 1.0, "ul": 2.0}
     win._last_hist_write = 0.0
