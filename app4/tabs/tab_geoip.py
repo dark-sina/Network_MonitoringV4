@@ -469,11 +469,34 @@ class _InteractiveMap(QWidget):
             self._ready = True
             if self._lat is not None:
                 self._push()
+            # If no vector tiles arrive within a few seconds (offline /
+            # blocked CDN), the map would stay a blank beige canvas — swap
+            # to the equirectangular fallback so the user still sees land.
+            QTimer.singleShot(4000, self._check_tiles)
             return
         if time.monotonic() >= self._probe_deadline:
             self._swap_to_canvas()
             return
         QTimer.singleShot(self._PROBE_MS, self._probe)
+
+    def _check_tiles(self):
+        if self._swapped or self._web is None:
+            return
+        try:
+            self._web.page().runJavaScript(
+                "(window._tileStats && window._tileStats.ok) || 0",
+                0, self._on_tile_check)
+        except Exception:
+            pass
+
+    def _on_tile_check(self, n):
+        if self._swapped or self._web is None:
+            return
+        try:
+            if int(n or 0) == 0:
+                self._swap_to_canvas()
+        except Exception:
+            pass
 
     def _swap_to_canvas(self):
         """Replace the web view with the offline canvas map."""

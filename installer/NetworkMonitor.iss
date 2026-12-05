@@ -56,6 +56,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 ; Ask the running app to close (it holds the history DB open).
 CloseApplications=yes
+CloseApplicationsFilter=NetworkMonitor4.exe
 RestartApplications=no
 AllowNoIcons=yes
 ShowLanguageDialog=no

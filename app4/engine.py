@@ -105,7 +105,7 @@ class MonitorEngine(QThread):
         vm = psutil.virtual_memory()
         net0 = psutil.net_io_counters()
         t0 = time.time()
-        time.sleep(0.35)               # short, fixed delta window for net rates
+        self._sleep(0.35)               # short, fixed delta window for net rates (cancellable)
         net1 = psutil.net_io_counters()
         dt = max(1e-6, time.time() - t0)
         dl = max(0, net1.bytes_recv - net0.bytes_recv) / dt

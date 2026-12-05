@@ -136,7 +136,7 @@ def subnet_scan(cidr: str, max_workers: int = 64):
         # TCP 80 first (fastest universal probe), then ICMP fallback.
         try:
             s = socket.socket()
-            s.settimeout(0.30)
+            s.settimeout(0.15)
             r = s.connect_ex((ip, 80))
             s.close()
             if r == 0:
@@ -145,7 +145,7 @@ def subnet_scan(cidr: str, max_workers: int = 64):
             pass
         try:
             from netmon.icmp import precise_ping
-            ms = precise_ping(ip, timeout=0.4)
+            ms = precise_ping(ip, timeout=0.2)
             return ms
         except Exception:
             return None
