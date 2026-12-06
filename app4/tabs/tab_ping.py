@@ -12,7 +12,7 @@
 import socket
 import time
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QMutex, QThread, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QVBoxLayout, QWidget,
@@ -99,14 +99,50 @@ class PingWorker:
         return ms
 
 
+class _Sampler(QThread):
+    """Pings every host off the GUI thread.
+
+    ``precise_ping`` blocks for its whole timeout on an unreachable host
+    (measured ~1.7 s), and it used to run inside a 1 s UI timer — the window
+    froze on every tick while any host was down.
+    """
+
+    tick = Signal()
+
+    def __init__(self, tab: "PingTab", parent=None):
+        super().__init__(parent)
+        self.tab = tab
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        while not self._stop:
+            started = time.monotonic()
+            for w in self.tab.snapshot_workers():
+                if self._stop:
+                    break
+                try:
+                    w.sample()
+                except Exception:
+                    pass
+            if not self._stop:
+                self.tick.emit()
+            remaining = 1.0 - (time.monotonic() - started)
+            while remaining > 0 and not self._stop:
+                step = min(0.1, remaining)
+                self.msleep(int(step * 1000))
+                remaining -= step
+
+
 class PingTab(QWidget):
     def __init__(self, main):
         super().__init__()
         self.main = main
         self._workers: dict[str, PingWorker] = {}
-        self._timer = QTimer(self)
-        self._timer.setInterval(1000)
-        self._timer.timeout.connect(self._tick)
+        self._lock = QMutex()
+        self._sampler: _Sampler | None = None
         self._build()
         self._restore_hosts()
 
@@ -162,14 +198,18 @@ class PingTab(QWidget):
             if host and host not in ("127.0.0.1", "localhost", "::1"):
                 self._start_worker(host)
         if self._workers:
-            self._timer.start()
+            self._ensure_sampler()
 
     def _use_suggestion(self):
         self.host_input.setText(suggest_target())
         self.host_input.setFocus()
 
     def _start_worker(self, host: str):
-        self._workers[host] = PingWorker(host)
+        self._lock.lock()
+        try:
+            self._workers[host] = PingWorker(host)
+        finally:
+            self._lock.unlock()
         self._sync_rows()
 
     def _add_host(self):
@@ -186,31 +226,58 @@ class PingTab(QWidget):
             hosts.append(host)
             settings_mod.save_settings(self.main.settings)
         self.host_input.clear()
-        self._timer.start()
+        self._ensure_sampler()
 
     def _remove_selected(self):
         row = self.table.currentRow()
         if row < 0:
             return
         host = self.table.item(row, 0).text()
-        self._workers.pop(host, None)
+        self._lock.lock()
+        try:
+            self._workers.pop(host, None)
+        finally:
+            self._lock.unlock()
         self._series_pop(host)
         hosts = self.main.settings.setdefault("ping_hosts", [])
         if host in hosts:
             hosts.remove(host)
             settings_mod.save_settings(self.main.settings)
         self._sync_rows()
-        if not self._workers:
-            self._timer.stop()
+        self._stop_sampler_if_idle()
 
     def _series_pop(self, host: str):
         if hasattr(self, "_series"):
             self._series.pop(host, None)
 
-    # ── tick / table ──────────────────────────────────────────────────────
-    def _tick(self):
-        for w in self._workers.values():
-            w.sample()
+    # ── sampling thread / table ───────────────────────────────────────────
+    def snapshot_workers(self) -> list[PingWorker]:
+        """Copy of the host workers, safe to walk from the sampler thread."""
+        self._lock.lock()
+        try:
+            return list(self._workers.values())
+        finally:
+            self._lock.unlock()
+
+    def _ensure_sampler(self):
+        if self._sampler is not None and self._sampler.isRunning():
+            return
+        self._sampler = _Sampler(self)
+        self._sampler.tick.connect(self._on_sample)
+        self._sampler.start()
+
+    def _stop_sampler_if_idle(self):
+        if not self._workers:
+            self._stop_sampler()
+
+    def _stop_sampler(self):
+        if self._sampler is None:
+            return
+        self._sampler.stop()
+        self._sampler.wait(3000)
+        self._sampler = None
+
+    def _on_sample(self):
         self._chart.update()
         self._refresh_table()
 
@@ -241,7 +308,7 @@ class PingTab(QWidget):
                     it.setText(val)
 
     def closeEvent(self, event):
-        self._timer.stop()
+        self._stop_sampler()
 
 
 class _LatencyChart(QWidget):

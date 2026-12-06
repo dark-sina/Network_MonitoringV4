@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import os
 import secrets
 import socket
@@ -273,6 +274,10 @@ def api_ping(host: str, count: int = 4, timeout: float = 1.0) -> dict:
 
 def api_geoip(host: str) -> dict:
     import urllib.request
+    host = (host or "").strip()
+    # A raw query value must never be pasted into a provider URL.
+    if host and not re.fullmatch(r"[0-9A-Fa-f:.]{2,45}", host):
+        return {"error": "invalid IP address"}
     # Try ip-api, then ipwho.is, then ipapi.co (robust fallback).
     targets = []
     if host:

@@ -29,9 +29,13 @@ class CaptureWorker(QThread):
     row = Signal(list)          # [no, time, proto, src, sport, dst, dport, len, info]
     count = Signal(int)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, raw_sink: list | None = None):
         super().__init__(parent)
         self._stop = False
+        # Raw frames are kept for a real PCAP export: (ts, bytes, linktype).
+        # 50k packets ≈ 50 MB worst case — a bounded, still-useful capture.
+        self._raw = raw_sink
+        self.linktype = 101 if os.name == "nt" else 1   # RAW IP / Ethernet
 
     def stop(self):
         self._stop = True
@@ -118,6 +122,8 @@ class CaptureWorker(QThread):
             parsed = self._parse(data)
             if parsed:
                 n += 1
+                if self._raw is not None and len(self._raw) < 50000:
+                    self._raw.append((time.time(), bytes(data), self.linktype))
                 self.row.emit([n, time.strftime("%H:%M:%S")] + parsed)
                 if n % 10 == 0:
                     self.count.emit(n)
@@ -220,6 +226,7 @@ class CaptureTab(QWidget):
         self.main = main
         self._worker: CaptureWorker | None = None
         self._all_rows: list[list] = []
+        self._raw_packets: list = []
         self._proto = "ALL"
         self._auto_scroll = True
         self._build()
@@ -324,7 +331,7 @@ class CaptureTab(QWidget):
             self.start_btn.setText("▶ " + t("cap_start"))
             self.status.setText(t("cap_stopped"))
             return
-        self._worker = CaptureWorker()
+        self._worker = CaptureWorker(raw_sink=self._raw_packets)
         self._worker.row.connect(self._on_row)
         self.start_btn.setText("⏹ " + t("cap_stop"))
         self.status.setText(t("cap_running"))
@@ -392,6 +399,7 @@ class CaptureTab(QWidget):
 
     def _clear(self):
         self._all_rows.clear()
+        self._raw_packets.clear()
         self.table.setRowCount(0)
 
     # ── exports ───────────────────────────────────────────────────────────
@@ -413,10 +421,42 @@ class CaptureTab(QWidget):
         self.status.setText("✅ " + path)
 
     def _export_pcap(self):
-        """Write a valid pcap file from live capture (linktype EN10MB)."""
+        """Write a real libpcap file from the raw frames the sniffer kept."""
         t = lambda k: tr(self.main.lang, k)
-        if not self._all_rows:
-            QMessageBox.information(self, t("app_title"), t("cap_empty"))
+        if not self._raw_packets:
+            QMessageBox.information(
+                self, t("app_title"),
+                t("cap_empty") if not self._all_rows else t("cap_need_admin"))
             return
-        QMessageBox.information(
-            self, t("app_title"), t("cap_pcap_note"))
+        path, _ = QFileDialog.getSaveFileName(self, "PCAP", "capture.pcap",
+                                              "PCAP (*.pcap)")
+        if not path:
+            return
+        try:
+            self._write_pcap(path, self._raw_packets)
+        except Exception as exc:
+            QMessageBox.warning(self, t("app_title"), str(exc))
+            return
+        self.status.setText(f"✅ {path}  ({len(self._raw_packets)} " +
+                            tr(self.main.lang, "cap_packets") + ")")
+
+    @staticmethod
+    def _write_pcap(path: str, packets: list):
+        """PCAP global header + one record per frame.
+
+        Windows RCVALL hands us bare IP datagrams (LINKTYPE_RAW = 101),
+        Linux AF_PACKET hands us Ethernet frames (LINKTYPE_ETHERNET = 1) —
+        the header must say which, or Wireshark parses every packet wrong.
+        """
+        import struct
+        linktype = packets[0][2] if len(packets[0]) > 2 else 101
+        with open(path, "wb") as fh:
+            fh.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0,
+                                 65535, linktype))
+            for item in packets:
+                ts, data = item[0], item[1]
+                sec = int(ts)
+                usec = int((ts - sec) * 1_000_000)
+                fh.write(struct.pack("<IIII", sec, usec, len(data),
+                                     len(data)))
+                fh.write(data)

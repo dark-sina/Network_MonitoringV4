@@ -124,17 +124,9 @@ class IpScanTab(QWidget):
                 self.status.setText("❌ " + t("ips_bad_range"))
                 return
             self.range_input.setText(cidr)
-        if "/" not in cidr:
-            # Allow "192.168.1.1-50" as a shorthand for a small range.
-            if "-" in cidr:
-                base, _, tail = cidr.rpartition(".")
-                try:
-                    a, b = tail.split("-", 1)
-                    cidr = f"{base}.{int(a)}-{int(b)}"
-                except ValueError:
-                    cidr += "/24"
-            else:
-                cidr += "/24"
+        if "/" not in cidr and "-" not in cidr:
+            cidr += "/24"          # bare address → its /24
+        # "192.168.1.10-50" is passed through: scanners.subnet_scan parses it.
         self._rows.clear()
         self._row_by_ip.clear()
         self.table.setRowCount(0)

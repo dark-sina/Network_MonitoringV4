@@ -28,22 +28,28 @@ class FwListWorker(QThread):
 class FwConnWorker(QThread):
     done = Signal(list)
 
+    def __init__(self, monitor, parent=None):
+        super().__init__(parent)
+        # The monitor MUST outlive a single poll: its byte-rate column is a
+        # two-sample delta, so a fresh monitor every 2.5 s always reported 0.
+        self._monitor = monitor
+
     def run(self):
-        if not hasattr(self, "_monitor"):
-            self._monitor = fwc.ConnectionMonitor()
         self.done.emit(self._monitor.snapshot())
 
 
 class FwActionWorker(QThread):
     done = Signal(bool, str)
 
-    def __init__(self, fn, args: tuple, parent=None):
+    def __init__(self, fn, args: tuple, kwargs: dict | None = None,
+                 parent=None):
         super().__init__(parent)
         self.fn, self.args = fn, args
+        self.kwargs = kwargs or {}
 
     def run(self):
         try:
-            ok, msg = self.fn(*self.args)
+            ok, msg = self.fn(*self.args, **self.kwargs)
         except Exception as exc:
             ok, msg = False, str(exc)
         self.done.emit(ok, msg)
@@ -54,6 +60,7 @@ class FirewallTab(QWidget):
         super().__init__()
         self.main = main
         self._worker: QThread | None = None
+        self._monitor = fwc.ConnectionMonitor()
         self._build()
         self.refresh()
         self._live_timer = QTimer(self)
@@ -206,7 +213,8 @@ class FirewallTab(QWidget):
 
     def _run_action(self, fn, args, kwargs=None):
         self.status.setText("⏳ …")
-        self._worker = FwActionWorker(fn, args if isinstance(args, tuple) else (args,))
+        self._worker = FwActionWorker(
+            fn, args if isinstance(args, tuple) else (args,), kwargs)
         self._worker.done.connect(self._action_done)
         self._worker.start()
 
@@ -221,7 +229,7 @@ class FirewallTab(QWidget):
     def _poll_connections(self):
         if self._worker and self._worker.isRunning():
             return
-        w = FwConnWorker()
+        w = FwConnWorker(self._monitor)
         w.done.connect(self._conn_rows)
         self._worker = w
         w.start()

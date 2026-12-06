@@ -74,16 +74,9 @@ class MainWindow(QMainWindow):
 
         # One source of truth for the version: app4.__version__.
         self.setWindowTitle(f"{self.T('app_title')} v{__version__}")
-        # Embedded map (GeoIP) loads online basemaps from inside Chromium;
-        # WebEngine's default UA advertises "QtWebEngine" which some tile
-        # CDNs (Google) reject with 403. Present a stock Chrome UA.
-        try:
-            from PySide6.QtWebEngineCore import QWebEngineProfile
-            QWebEngineProfile.defaultProfile().setHttpUserAgent(
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-                " (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36")
-        except Exception:
-            pass
+        # The GeoIP map draws raster tiles with QPainter — no QtWebEngine in
+        # the process. (The old Chromium UA override here was the last import
+        # that pulled the ~195 MB WebEngine runtime into every build.)
         # first-run interactive tour (request #10)
         QTimer.singleShot(1200, self._maybe_tour)
         # Below ~1100px wide the denser pages (Game Boost, Firewall) need a

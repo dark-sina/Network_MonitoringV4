@@ -9,7 +9,7 @@
 
 # ── GUI stack (the actual app) ──────────────────────────────────────────
 PySide6>=6.11               # core widgets / QtCore / QtGui
-PySide6-Addons>=6.11        # QtWebEngine: the embedded GeoIP map
+PySide6-Addons>=6.11        # Qt add-ons (WebEngine is not used/bundled since 4.0.6)
 psutil>=7.0
 
 # ── Required by the legacy netmon modules that v4 imports ───────────────

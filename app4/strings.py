@@ -334,7 +334,7 @@ STRINGS = {
         "ps_group_gaming": "پورت‌های بازی",
         "ps_group_ent": "پورت‌های سازمانی",
         "ps_group_tip": "گروه‌های آماده پورت یا بازه سفارشی خودتان",
-        "ps_timeout_tip": "حداکثر انتظار برای پاسخ هر پورت (میلی‌ثانیه)",
+        "ps_timeout_tip": "حداکثر انتظار برای پاسخ هر پورت (ثانیه)",
         "ps_bad_ports": "بازه پورت نامعتبر است",
         "ps_banner": "بانر / سرویس",
         # geoip
@@ -947,7 +947,7 @@ STRINGS = {
         "ps_group_gaming": "Top gaming ports",
         "ps_group_ent": "Enterprise ports",
         "ps_group_tip": "Predefined port groups or your own custom ranges",
-        "ps_timeout_tip": "Maximum wait per port (milliseconds)",
+        "ps_timeout_tip": "Maximum wait per port (seconds)",
         "ps_bad_ports": "Invalid port range",
         "ps_banner": "Banner / Service",
         # geoip

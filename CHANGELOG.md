@@ -155,6 +155,34 @@ A reliability pass over the six sections that still misbehaved.
   mode, live search, and one card per section (icon, name, what it does, and an
   “Open” button that navigates straight there).
 
+### Bug fixes (full-app audit)
+
+- **Firewall rules were never created.** The action worker dropped the keyword
+  arguments, so `add_rule` always ran with only a name and answered
+  “name + (exe or port) required”. Port / program / direction / action now
+  reach `netsh` exactly as chosen.
+- **Firewall live connections always showed 0 B/s.** Every 2.5 s poll created a
+  fresh monitor, so the two-sample byte-rate delta had no previous sample; the
+  monitor now lives for the tab's lifetime.
+- **The Wi-Fi adapter table was empty.** `interfaces()` looked for
+  `Name:` while netsh pads the label (`Name        : Wi-Fi`), so no interface
+  ever matched and profile export had nothing to write.
+- **Ping froze the window on a dead host.** ICMP ran on the GUI thread inside a
+  1 s timer; an unreachable host blocks for ~1.7 s. Sampling now runs in its own
+  thread (measured worst UI delay: 1.7 s → 0.08 s).
+- **IP scan ranges.** `192.168.1.1-50` (and `…-192.168.1.50`) raised
+  `ValueError: invalid CIDR`; both forms now scan, with a 4096-host cap.
+- **Packet capture PCAP export is real.** The button used to open a “next build”
+  dialog; it now writes a libpcap file from the frames the sniffer kept
+  (LINKTYPE_RAW on Windows, LINKTYPE_ETHERNET on Linux).
+- **Re-running the security audit stacked duplicate finding cards**; the
+  previous findings are now replaced.
+- Port-scan timeout tooltip said milliseconds while the field is seconds.
+- Web panel `/api/geoip` rejects non-IP values instead of interpolating them
+  into provider URLs.
+- **Build:** QtWebEngine is gone from the bundle (a dead UA-import plus two
+  hidden imports were pulling ~195 MB of Chromium DLLs into every installer).
+
 ## [Unreleased]
 
 - Fix: the CPU-affinity prompt showed a Persian example in English mode.

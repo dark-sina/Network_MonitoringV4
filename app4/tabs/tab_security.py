@@ -153,8 +153,20 @@ class SecurityTab(QWidget):
         t = lambda k: tr(self.main.lang, k)
         self.score_sub.setText(
             f"🛡 {len(findings)} " + t("sec_audit_findings"))
+        self._clear_findings()      # re-audit must replace, not stack, cards
         for f in findings:
-            self.results_lay.addWidget(self._finding_card(f))
+            cardw = self._finding_card(f)
+            self._finding_cards.append(cardw)
+            self.results_lay.addWidget(cardw)
+
+    def _clear_findings(self):
+        for w in getattr(self, "_finding_cards", []):
+            try:
+                self.results_lay.removeWidget(w)
+                w.deleteLater()
+            except Exception:
+                pass
+        self._finding_cards = []
 
     def _finding_card(self, f: dict) -> QWidget:
         sev_color = {"high": "#F85149", "med": "#D97706",
@@ -222,6 +234,7 @@ class SecurityTab(QWidget):
         self._worker.start()
 
     def _clear_results(self):
+        self._finding_cards = []
         while self.results_lay.count():
             item = self.results_lay.takeAt(0)
             w = item.widget()

@@ -31,8 +31,6 @@ datas = [
 
 hiddenimports = [
     # Qt modules imported lazily so the app still starts if a module is absent
-    "PySide6.QtWebEngineWidgets",
-    "PySide6.QtWebEngineCore",
     "PySide6.QtNetwork",
     # tray backends are selected at runtime
     "pystray._win32",
@@ -62,6 +60,10 @@ a = Analysis(
     excludes=[
         # dev-only tooling that must not bloat the build
         "pytest", "IPython", "notebook", "tkinter.test",
+        # the GeoIP map is QPainter + raster tiles: WebEngine is ~195 MB of
+        # DLLs that nothing imports any more.
+        "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets",
+        "PySide6.QtWebEngineQuick", "PySide6.QtWebEngineQuickDelegatesQml",
     ],
     win_no_prefer_redirects=False,
     win_private_assemblies=False,

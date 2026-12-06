@@ -276,17 +276,54 @@ def _icmp_probe(ip: str, timeout: float = 0.2) -> float | None:
         return None
 
 
+def _parse_host_range(text: str) -> list[str]:
+    """'192.168.1.10-50' / '192.168.1.10-192.168.1.50' → IPv4 addresses.
+
+    The IP-scan tab has always accepted this shorthand in its placeholder,
+    but the scanner only understood CIDR and raised ValueError on it.
+    An empty list means "not a range" (the caller falls back to CIDR).
+    """
+    body = (text or "").strip()
+    if "/" in body or "-" not in body:
+        return []
+    left, _, right = body.partition("-")
+    left, right = left.strip(), right.strip()
+    try:
+        start = ipaddress.IPv4Address(left)
+    except Exception:
+        return []
+    if "." in right:
+        try:
+            end = ipaddress.IPv4Address(right)
+        except Exception as exc:
+            raise ValueError(f"invalid host range: {text}") from exc
+    else:
+        if not right.isdigit():
+            raise ValueError(f"invalid host range: {text}")
+        base = str(start).rsplit(".", 1)[0]
+        octet = int(right)
+        if not 0 <= octet <= 255:
+            raise ValueError(f"invalid host range: {text}")
+        end = ipaddress.IPv4Address(f"{base}.{octet}")
+    lo, hi = sorted((int(start), int(end)))
+    if hi - lo > 4096:
+        raise ValueError(f"host range too large (max 4096): {text}")
+    return [str(ipaddress.IPv4Address(i)) for i in range(lo, hi + 1)]
+
+
 def subnet_scan(cidr: str, max_workers: int = 0, should_stop=None):
     """Scan a CIDR concurrently, yielding live hosts as they answer.
 
     ``max_workers`` defaults to 256 (or the host count when smaller); the
     old 64-worker ceiling left most of a /24 idle behind probe timeouts.
     """
-    try:
-        hosts = [str(h) for h in
-                 ipaddress.ip_network(cidr, strict=False).hosts()]
-    except Exception as exc:
-        raise ValueError(f"invalid CIDR: {exc}") from exc
+    hosts = _parse_host_range(cidr)
+    if not hosts:
+        try:
+            hosts = [str(h) for h in
+                     ipaddress.ip_network(cidr, strict=False).hosts()]
+        except Exception as exc:
+            raise ValueError(f"invalid CIDR: {exc}") from exc
     if not hosts:
         return
 

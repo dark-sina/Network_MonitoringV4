@@ -12,6 +12,7 @@ UI workers wrap these.
 * ``reset_adapter()`` — disable/enable cycle via netsh (admin).
 """
 import os
+import re
 import subprocess
 
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
@@ -49,42 +50,46 @@ def interfaces() -> list[dict]:
     cur: dict = {}
     for raw in out.splitlines():
         line = raw.strip()
-        if line.startswith("Name:") or "نام" in line[:8]:
+        if ":" not in line:
+            continue
+        # netsh pads the label ("Name                   : Wi-Fi"), so the
+        # old startswith("Name:") check never matched and the table was empty.
+        k, v = (x.strip() for x in line.split(":", 1))
+        if k in ("Name", "نام"):
             if cur:
                 result.append(cur)
-            cur = {"name": line.split(":", 1)[1].strip()}
-        elif ":" in line and cur:
-            k, v = (x.strip() for x in line.split(":", 1))
-            if "Description" in k:
-                cur["desc"] = v
-            elif "State" in k or "وضعیت" in k:
-                cur["state"] = v
-            elif "SSID" in k and "BSSID" not in k:
-                cur["ssid"] = v
-            elif "BSSID" in k:
-                cur["bssid"] = v
-            elif "Radio type" in k or "نوع رادیو" in k:
-                cur["radio"] = v
-            elif "Channel" in k and "باند" not in k:
-                try:
-                    cur["channel"] = int(v.split()[0])
-                except Exception:
-                    pass
-            elif "Signal" in k or "سیگنال" in k:
-                import re
-                m = re.search(r"(\d+)\s*%", v)
-                if m:
-                    pct = int(m.group(1))
-                    cur["signal_pct"] = pct
-                    cur["dbm"] = _pct_to_dbm(pct)
-            elif "Authentication" in k or "احراز" in k:
-                cur["auth"] = v
-            elif "Encryption" in k or "رمزنگاری" in k:
-                cur["cipher"] = v
-            elif "Receive rate" in k or "دریافت" in k and "Mbps" in v:
-                cur["rx"] = v.split()[0]
-            elif "Transmit rate" in k or "ارسال" in k and "Mbps" in v:
-                cur["tx"] = v.split()[0]
+            cur = {"name": v}
+            continue
+        if not cur:
+            continue
+        if "Description" in k or "توضیحات" in k:
+            cur["desc"] = v
+        elif "State" in k or "وضعیت" in k:
+            cur["state"] = v
+        elif "BSSID" in k:
+            cur["bssid"] = v
+        elif "SSID" in k:
+            cur["ssid"] = v
+        elif "Radio type" in k or "نوع رادیو" in k:
+            cur["radio"] = v
+        elif "Channel" in k and "باند" not in k and "کانال" not in k:
+            cur["channel"] = int(v.split()[0]) if v.split() else None
+            if cur["channel"] is None:
+                cur.pop("channel")
+        elif "Signal" in k or "سیگنال" in k:
+            m = re.search(r"(\d+)\s*%", v)
+            if m:
+                pct = int(m.group(1))
+                cur["signal_pct"] = pct
+                cur["dbm"] = _pct_to_dbm(pct)
+        elif "Authentication" in k or "احراز" in k:
+            cur["auth"] = v
+        elif "Encryption" in k or "رمزنگاری" in k:
+            cur["cipher"] = v
+        elif ("Receive rate" in k or "دریافت" in k) and v.split():
+            cur["rx"] = v.split()[0]
+        elif ("Transmit rate" in k or "ارسال" in k) and v.split():
+            cur["tx"] = v.split()[0]
     if cur:
         result.append(cur)
     for r in result:

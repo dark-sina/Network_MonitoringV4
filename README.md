@@ -102,11 +102,13 @@ for visual review.
 ```
 
 Produces `dist\NetworkMonitor4\NetworkMonitor4.exe` (one-folder on purpose:
-startup is much faster than one-file). The spec bundles `app_icon.ico`,
-`app4/webpanel.html` and the offline GeoIP map assets.
+startup is much faster than one-file). The spec bundles `app_icon.ico` and
+`app4/webpanel.html`.
 
-Note on size: the folder is ~650 MB because Qt WebEngine (`Qt6WebEngineCore.dll`,
-~195 MB) ships with it for the GeoIP map. Dropping it would mean dropping the map.
+Note on size: the folder is ~197 MB and the installer ~61 MB. Qt WebEngine is
+excluded in `network_monitor4.spec` — the GeoIP map is a QPainter widget fed by
+raster tiles, so the ~195 MB Chromium runtime is no longer shipped (4.0.6
+dropped the installer from 178 MB to 61 MB).
 
 ### Single-file installer
 
