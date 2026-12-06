@@ -4,7 +4,7 @@ Same 5 channel kinds (Bale / Eitaa / Telegram+proxy / Webhook / Email),
 edit-by-double-click, test-send and the live notification log. UI only —
 sending happens in app4.notifier.
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QThread, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLineEdit, QListWidget,
     QListWidgetItem, QMessageBox, QPushButton, QTextEdit, QVBoxLayout,
@@ -19,6 +19,26 @@ from app4.ui_common import card, row_card, scroll_page
 CHANNEL_ICONS = {"bale": "🟢", "eitaa": "🟠", "telegram": "🔵",
                  "webhook": "🔗", "email": "✉️"}
 KINDS = ["bale", "eitaa", "telegram", "webhook", "email"]
+
+
+class _SendTestWorker(QThread):
+    """A test send is network I/O (SMTP/webhook timeouts) — never run it on
+    the GUI thread; it used to freeze the window for seconds."""
+
+    done = Signal(bool, str)
+
+    def __init__(self, channel: dict, text: str, lang: str, parent=None):
+        super().__init__(parent)
+        self.channel, self.text, self.lang = channel, text, lang
+
+    def run(self):
+        try:
+            notifier.send_text(self.channel, self.text, self.lang)
+            self.done.emit(True, "OK")
+        except notifier.NotifierError as exc:
+            self.done.emit(False, str(exc))
+        except Exception as exc:            # never let a sender crash the tab
+            self.done.emit(False, f"{type(exc).__name__}: {exc}")
 
 
 class NotificationsTab(QWidget):
@@ -205,12 +225,16 @@ class NotificationsTab(QWidget):
             QMessageBox.information(self, t("app_title"), t("pick_channel"))
             return
         ch = chs[row]
-        self.log(f"🧪 {ch.get('name', '?')} …")
-        try:
-            notifier.send_text(ch, f"🧪 {t('app_title')} — test", self.main.lang)
-            self.log(f"✅ {ch.get('name', '?')} — {t('test_ok')}")
-        except notifier.NotifierError as exc:
-            self.log(f"❌ {ch.get('name', '?')} — {exc}")
+        if getattr(self, "_test_worker", None) and self._test_worker.isRunning():
+            return
+        name = ch.get("name", "?")
+        self.log(f"🧪 {name} …")
+        self._test_worker = _SendTestWorker(
+            ch, f"🧪 {t('app_title')} — test", self.main.lang)
+        self._test_worker.done.connect(
+            lambda ok, msg: self.log(
+                f"✅ {name} — {t('test_ok')}" if ok else f"❌ {name} — {msg[:200]}"))
+        self._test_worker.start()
 
     def _refresh_list(self):
         self.ch_list.clear()

@@ -1,6 +1,6 @@
 """app4.webremote — remote web panel: manage the whole app/PC from a phone.
 
-A small threaded HTTP server (same pattern as mapdata.py) that serves a
+A small threaded HTTP server that serves a
 mobile-friendly Persian panel (webpanel.html) and a JSON API for every
 app capability: monitor engine, network tools, DNS, Wi-Fi, processes,
 power control, firewall, game boost, history, logs.

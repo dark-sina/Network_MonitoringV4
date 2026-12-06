@@ -571,11 +571,6 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         try:
-            from app4 import mapdata
-            mapdata.shutdown()      # stop the offline-map asset server
-        except Exception:
-            pass
-        try:
             from app4 import webremote
             webremote.shutdown_hook()   # stop the remote web panel
         except Exception:

@@ -45,6 +45,7 @@ class WifiTab(QWidget):
         self.main = main
         self._worker: WifiWorker | None = None
         self._nets: list[dict] = []
+        self._ifaces: list[dict] = []
         self._build()
         self.refresh()
         # dynamic refresh: 5 s while visible; also a guaranteed first scan
@@ -118,6 +119,7 @@ class WifiTab(QWidget):
     def _data(self, ifaces, nets):
         t = lambda k: tr(self.main.lang, k)
         self._nets = nets
+        self._ifaces = ifaces or []
         if ifaces:
             f = ifaces[0]
             bar = "▂▄▆█"[: max(1, f.get("signal_pct", 0) // 25 + (1 if f.get("signal_pct") else 0))]
@@ -174,8 +176,10 @@ class WifiTab(QWidget):
 
     def _export(self):
         t = lambda k: tr(self.main.lang, k)
-        ssid = self._selected_ssid() or (wm.interfaces()[0].get("ssid", "")
-                                          if wm.interfaces() else "")
+        # Read the cached adapter from the last background scan instead of
+        # shelling out to netsh twice on the GUI thread.
+        ssid = self._selected_ssid() or (self._ifaces[0].get("ssid", "")
+                                          if self._ifaces else "")
         if not ssid:
             return
         dest = QFileDialog.getExistingDirectory(

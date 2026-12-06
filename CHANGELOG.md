@@ -185,6 +185,19 @@ A reliability pass over the six sections that still misbehaved.
 
 ## [Unreleased]
 
+### Reliability and clean-up
+
+- **Notification test-send runs in a thread.** It used network I/O on the GUI
+  thread (SMTP/webhook timeouts), which could freeze the window for seconds.
+- Wi-Fi profile export reuses the adapter from the last background scan instead
+  of shelling out to `netsh` twice on the GUI thread.
+- **Dead code removed:** `app4/mapdata.py` and the bundled MapLibre assets
+  (`app4/map/`, ~1 MB) went away with the WebEngine map; the spec no longer
+  ships them.
+- **Regression tests for the 4.0.6 fixes** (`tests/test_regressions.py`): Wi-Fi
+  netsh parsing, IP host ranges, firewall action kwargs, PCAP header/records,
+  audit-card replacement and web-panel host validation now fail the build if
+  they break again.
 - Fix: the CPU-affinity prompt showed a Persian example in English mode.
 - Fix: the settings unit test wrote the real `%APPDATA%` file; it now runs
   against a temporary path.

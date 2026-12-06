@@ -12,7 +12,6 @@ live next to the exe or in %APPDATA%).
 Assets that MUST ship, because the code opens them by path at runtime:
   * app_icon.ico                     — window/tray icon
   * app4/webpanel.html               — the phone web panel
-  * app4/map/maplibre/maplibre-gl.*  — the offline GeoIP map (mapdata.py)
 They are loaded relative to ``app4/__file__`` which, when frozen, resolves to
 ``<_MEIPASS>/app4`` — hence the destination folders below.
 """
@@ -26,7 +25,6 @@ ROOT = os.path.abspath(os.getcwd())
 datas = [
     (os.path.join(ROOT, "app_icon.ico"), "."),
     (os.path.join(ROOT, "app4", "webpanel.html"), os.path.join("app4")),
-    (os.path.join(ROOT, "app4", "map"), os.path.join("app4", "map")),
 ]
 
 hiddenimports = [
