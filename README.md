@@ -96,27 +96,6 @@
 
 ---
 
-## 🧪 تست‌ها
-
-```bash
-.venv\Scripts\python.exe tests\test_app4.py
-.venv\Scripts\python.exe tests\test_netusage.py
-.venv\Scripts\python.exe tests\test_helpers.py
-.venv\Scripts\python.exe tests\test_updater.py
-.venv\Scripts\python.exe tests\test_security_audit.py
-```
-
-بررسی‌های headless:
-
-```bash
-.venv\Scripts\python.exe scripts\_check_language_switch.py
-.venv\Scripts\python.exe scripts\_check_no_persian.py
-.venv\Scripts\python.exe scripts\_check_layout.py 1280 860
-.venv\Scripts\python.exe scripts\_smoke_live.py
-```
-
----
-
 
 ## ⚠️ یادداشت
 
