@@ -65,17 +65,6 @@
 
 ---
 
-## 🚀 نصب و اجرا
-
-```bash
-py -3.15 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe network_monitor4.py
-```
-
-`network_monitor4.py` تنها نقطهٔ ورود است. با `--no-admin-ask` از پرسش UAC صرف‌نظر کنید.
-
----
 
 ## 🌐 زبان
 
