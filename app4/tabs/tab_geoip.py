@@ -541,7 +541,20 @@ class _MyIpWorker(QThread):
 
 
 def fetch_public_ip(timeout: float = 8.0) -> str:
-    for url in ("https://api.ipify.org", "https://ifconfig.me/ip",
+    """The IP most providers agree on.
+
+    A single provider can be reached through a different path than normal
+    traffic (some Iranian ISPs proxy particular CDNs), which is why this one
+    used to report a foreign address for a user in Iran.
+    """
+    try:
+        from app4.vpn_check import consensus_public_ip
+        ip, _votes = consensus_public_ip(timeout=min(timeout, 6.0))
+        if ip:
+            return ip
+    except Exception:
+        pass
+    for url in ("https://checkip.amazonaws.com", "https://icanhazip.com",
                 "https://ipwho.is/"):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": _UA})

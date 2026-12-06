@@ -115,7 +115,7 @@ class ProcessSampler:
         except Exception:
             pass
 
-        for proc in psutil.process_iter(["pid", "name", "exe",
+        for proc in psutil.process_iter(["pid", "name", "exe", "status",
                                          "memory_info", "memory_percent",
                                          "cpu_times", "io_counters"]):
             info = proc.info
@@ -167,6 +167,8 @@ class ProcessSampler:
                 "read_bps": round(read_bps, 0),
                 "write_bps": round(write_bps, 0),
                 "conns": 0,
+                # "stopped" is what the Processes tab paints as ⏸
+                "state": (info.get("status") or "running").lower(),
             })
 
         # prune dead pids

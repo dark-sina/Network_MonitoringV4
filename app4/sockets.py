@@ -61,17 +61,24 @@ def by_process(pid_filter: int | None = None) -> list[dict]:
     return rows
 
 
-def counts_by_pid() -> dict[int, int]:
-    """{pid: number of inet sockets} — cheap, one pass."""
+def counts_by_pid(strict: bool = False) -> dict[int, int]:
+    """{pid: number of inet sockets} — cheap, one pass.
+
+    With ``strict=True`` an access-denied error is raised instead of being
+    swallowed, so the UI can say connections need administrator rights
+    rather than showing a column of confident zeros.
+    """
     counts: dict[int, int] = {}
     try:
         for c in psutil.net_connections(kind="inet"):
             pid = c.pid or 0
             counts[pid] = counts.get(pid, 0) + 1
     except psutil.AccessDenied:
-        pass
+        if strict:
+            raise
     except Exception:
-        pass
+        if strict:
+            raise
     return counts
 
 

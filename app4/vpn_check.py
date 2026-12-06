@@ -39,7 +39,19 @@ except Exception:                       # pragma: no cover - psutil always ships
 
 from netmon._base import CREATION_FLAGS, IS_WINDOWS
 
-EXIT_URLS = ("https://ipwho.is/", "https://ipapi.co/json/")
+# Exit IP: several independent echo services, majority vote. A single
+# provider can be reached through a different path than the rest of the
+# machine's traffic (Iranian ISPs in particular proxy some CDNs), so one
+# answer is not trustworthy — see public_ip_votes().
+EXIT_IP_SOURCES = (
+    ("https://api64.ipify.org?format=json", "json"),
+    ("https://checkip.amazonaws.com", "text"),
+    ("https://ident.me", "text"),
+    ("https://icanhazip.com", "text"),
+    ("https://1.1.1.1/cdn-cgi/trace", "trace"),
+    ("https://api.ipify.org?format=json", "json"),
+)
+GEO_URLS = ("https://ipwho.is/{ip}", "https://ipapi.co/{ip}/json/")
 LEAK_HOST = "dnsleaktest.com"
 LEAK_API = "https://bash.ws/dnsleak/test/{token}?json"
 LEAK_PROBES = 6
@@ -66,6 +78,13 @@ def _http_json(url: str, timeout: float = 8.0):
         "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read(200_000).decode("utf-8", "ignore"))
+
+
+def _http_text(url: str, timeout: float = 6.0) -> str:
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "curl/8 NetworkMonitor4/4.1"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read(20_000).decode("utf-8", "ignore")
 
 
 # ── adapters and routing ─────────────────────────────────────────────────
@@ -194,15 +213,59 @@ def _normalise_exit(data: dict) -> dict | None:
     }
 
 
-def external_ip(timeout: float = 8.0) -> dict | None:
-    for url in EXIT_URLS:
+def _ip_from_source(url: str, kind: str, timeout: float) -> str:
+    text = _http_text(url, timeout).strip()
+    if kind == "json":
+        return str(json.loads(text).get("ip") or "").strip()
+    if kind == "trace":
+        for line in text.splitlines():
+            if line.startswith("ip="):
+                return line.split("=", 1)[1].strip()
+        return ""
+    return text.split()[0] if text.split() else ""
+
+
+def public_ip_votes(timeout: float = 6.0) -> dict[str, int]:
+    """{ip: number of independent services that reported it}."""
+    votes: dict[str, int] = {}
+    for url, kind in EXIT_IP_SOURCES:
         try:
-            info = _normalise_exit(_http_json(url, timeout))
-            if info:
-                return info
+            ip = _ip_from_source(url, kind, timeout)
+            ipaddress.ip_address(ip)
         except Exception:
             continue
+        votes[ip] = votes.get(ip, 0) + 1
+    return votes
+
+
+def consensus_public_ip(timeout: float = 6.0) -> tuple[str | None, dict[str, int]]:
+    """The address most providers agree on (ties keep source priority)."""
+    votes = public_ip_votes(timeout)
+    if not votes:
+        return None, {}
+    best = max(votes.items(), key=lambda kv: kv[1])[0]
+    return best, votes
+
+
+def _geo_lookup(ip: str, timeout: float = 8.0) -> dict | None:
+    for template in GEO_URLS:
+        try:
+            info = _normalise_exit(_http_json(template.format(ip=ip), timeout))
+        except Exception:
+            continue
+        if info:
+            return info
     return None
+
+
+def external_ip(timeout: float = 8.0) -> dict | None:
+    """Consensus exit IP, then country/city/ISP looked up for that exact IP."""
+    ip, votes = consensus_public_ip(timeout)
+    if not ip:
+        return None
+    info = _geo_lookup(ip, timeout) or {}
+    info.update({"ip": ip, "ts": time.time(), "votes": votes})
+    return info
 
 
 def dns_leak_test(timeout: float = 8.0, probes: int = LEAK_PROBES,

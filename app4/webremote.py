@@ -285,9 +285,21 @@ def api_geoip(host: str) -> dict:
         targets.append(f"https://ipwho.is/{host}")
         targets.append(f"https://ipapi.co/{host}/json/")
     else:
-        targets.append("http://ip-api.com/json/?fields=status,message,country,city,isp,org,as,query,lat,lon")
-        targets.append("https://ipwho.is/")
-        targets.append("https://ipapi.co/json/")
+        # Ask several echo services and use the majority address: one
+        # provider can be reached through a different path than the rest of
+        # the machine's traffic and then reports a foreign IP.
+        try:
+            from app4.vpn_check import consensus_public_ip
+            my_ip, _votes = consensus_public_ip(timeout=5.0)
+        except Exception:
+            my_ip = None
+        if my_ip:
+            targets.append(f"https://ipwho.is/{my_ip}")
+            targets.append(f"https://ipapi.co/{my_ip}/json/")
+        else:
+            targets.append("http://ip-api.com/json/?fields=status,message,country,city,isp,org,as,query,lat,lon")
+            targets.append("https://ipwho.is/")
+            targets.append("https://ipapi.co/json/")
     last_err = "lookup failed"
     for url in targets:
         try:

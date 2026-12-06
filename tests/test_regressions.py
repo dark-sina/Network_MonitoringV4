@@ -255,19 +255,33 @@ class TestVpnCheck(unittest.TestCase):
         for name in ("Ethernet", "Wi-Fi", "Ethernet 2", "Local Area Connection"):
             self.assertFalse(is_tunnel_name(name), name)
 
+    def test_ip_consensus_beats_a_single_misrouted_source(self):
+        """api.ipify.org reached this machine through a German relay while
+        every other echo service saw the Iranian address; one provider must
+        never decide the answer alone."""
+        from app4 import vpn_check
+        with mock.patch.object(vpn_check, "public_ip_votes", return_value={
+                "2.188.38.113": 5, "104.167.27.234": 1}):
+            ip, votes = vpn_check.consensus_public_ip()
+        self.assertEqual(ip, "2.188.38.113")
+        self.assertEqual(votes["2.188.38.113"], 5)
+
     def test_exit_ip_parsing_and_fallback(self):
         from app4 import vpn_check
-        with mock.patch.object(vpn_check, "_http_json",
-                               return_value={"success": False}):
+        with mock.patch.object(vpn_check, "consensus_public_ip",
+                               return_value=(None, {})):
             self.assertIsNone(vpn_check.external_ip())
-        with mock.patch.object(vpn_check, "_http_json", return_value={
-                "ip": "1.2.3.4", "country": "Netherlands",
-                "country_code": "nl", "city": "Amsterdam",
-                "connection": {"isp": "Example Hosting"}}):
+        geo = {"ip": "1.2.3.4", "country": "Netherlands",
+               "country_code": "nl", "city": "Amsterdam",
+               "connection": {"isp": "Example Hosting"}}
+        with mock.patch.object(vpn_check, "consensus_public_ip",
+                               return_value=("1.2.3.4", {"1.2.3.4": 3})), \
+                mock.patch.object(vpn_check, "_http_json", return_value=geo):
             info = vpn_check.external_ip()
         self.assertEqual(info["ip"], "1.2.3.4")
         self.assertEqual(info["country_code"], "NL")
         self.assertEqual(info["isp"], "Example Hosting")
+        self.assertEqual(info["votes"], {"1.2.3.4": 3})
 
     def test_dns_leak_verdict_compares_countries(self):
         from app4 import vpn_check
