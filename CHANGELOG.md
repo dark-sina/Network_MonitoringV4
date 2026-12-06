@@ -139,24 +139,6 @@ leak service described below.
 - New `release` workflow: pushing a `v*` tag builds the installer and uploads
   it to the GitHub release automatically.
 
-## [4.1.1] — 2026-12-06
-
-Process page UX and IP-consensus fixes.
-
-### Process page
-
-- Reworked the process page (462 lines changed): improved UX and layout.
-- Process monitoring (procmon) and sockets updated.
-
-### VPN & IP consensus
-
-- VPN/DNS-leak checks: IP consensus and webremote updates.
-- GeoIP page tweaks.
-
-### Also
-
-- Strings and regression tests updated.
-
 ## [4.0.6] — 2026-12-06
 
 A reliability pass over the six sections that still misbehaved.
