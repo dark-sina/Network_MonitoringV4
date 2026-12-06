@@ -186,5 +186,129 @@ class TestWebPanelInputValidation(unittest.TestCase):
                          {"error": "invalid IP address"})
 
 
+class TestUptimeStore(unittest.TestCase):
+    """Per-minute buckets back the 24h/30d uptime %, the strip and outages."""
+
+    def setUp(self):
+        from app4.uptime import UptimeStore
+        self.path = os.path.join(tempfile.gettempdir(),
+                                 f"nm4_uptime_test_{os.getpid()}.db")
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                os.remove(self.path + suffix)
+            except OSError:
+                pass
+        self.store = UptimeStore(self.path)
+
+    def tearDown(self):
+        for suffix in ("", "-wal", "-shm"):
+            try:
+                os.remove(self.path + suffix)
+            except OSError:
+                pass
+
+    def test_samples_fold_into_one_minute_bucket(self):
+        base = 1_700_000_010.0
+        for rtt in (10.0, 20.0, None):
+            self.store.add("dns", base, rtt is not None, rtt)
+        self.store.add("dns", base + 50, True, 30.0)   # same minute
+        self.store.add("dns", base + 61, False, None)  # next minute
+
+        s = self.store.summary("dns", 24, now=base + 120)
+        self.assertEqual(s["ok"], 3)
+        self.assertEqual(s["fail"], 2)
+        self.assertAlmostEqual(s["uptime"], 60.0)
+        self.assertAlmostEqual(s["avg_rtt"], 20.0)     # (10+20+30)/3
+        self.assertEqual(len(self.store.series("dns", 24, now=base + 120)), 2)
+
+    def test_consecutive_failed_minutes_become_one_outage(self):
+        base = 1_700_000_000 - 1_700_000_000 % 60
+        for minute in (0, 1, 2):
+            for _ in range(2):
+                self.store.add("gw", base + minute * 60, False, None)
+        for _ in range(2):
+            self.store.add("gw", base + 10 * 60, False, None)   # gap
+
+        out = self.store.outages("gw", 24, now=base + 700, min_fail=2)
+        self.assertEqual(len(out), 2)
+        self.assertEqual(out[0]["start"], base + 600)           # newest first
+        self.assertEqual(out[0]["seconds"], 60)
+        self.assertEqual(out[1]["start"], base)
+        self.assertEqual(out[1]["seconds"], 180)
+
+    def test_purge_drops_only_old_buckets(self):
+        now = 1_700_000_000
+        self.store.add("gw", now - 40 * 86400, True, 5.0)
+        self.store.add("gw", now, True, 5.0)
+        self.store.purge(now)
+        self.assertEqual(self.store.summary("gw", 24 * 40, now=now)["samples"], 1)
+
+
+class TestVpnCheck(unittest.TestCase):
+    """Tunnel names, exit-IP parsing, leak verdict and the IP-change alert."""
+
+    def test_tunnel_adapter_names(self):
+        from app4.vpn_check import is_tunnel_name
+        for name in ("WireGuard Tunnel", "TAP-Windows Adapter V9",
+                     "wintun", "Tailscale", "Hiddify", "ProtonVPN TUN"):
+            self.assertTrue(is_tunnel_name(name), name)
+        for name in ("Ethernet", "Wi-Fi", "Ethernet 2", "Local Area Connection"):
+            self.assertFalse(is_tunnel_name(name), name)
+
+    def test_exit_ip_parsing_and_fallback(self):
+        from app4 import vpn_check
+        with mock.patch.object(vpn_check, "_http_json",
+                               return_value={"success": False}):
+            self.assertIsNone(vpn_check.external_ip())
+        with mock.patch.object(vpn_check, "_http_json", return_value={
+                "ip": "1.2.3.4", "country": "Netherlands",
+                "country_code": "nl", "city": "Amsterdam",
+                "connection": {"isp": "Example Hosting"}}):
+            info = vpn_check.external_ip()
+        self.assertEqual(info["ip"], "1.2.3.4")
+        self.assertEqual(info["country_code"], "NL")
+        self.assertEqual(info["isp"], "Example Hosting")
+
+    def test_dns_leak_verdict_compares_countries(self):
+        from app4 import vpn_check
+        reply = [{"ip": "9.9.9.9", "type": "dns", "country_code": "NL",
+                  "country_name": "Netherlands", "asn": "AS1"},
+                 {"ip": "5.5.5.5", "type": "ip", "country_code": "IR"}]
+        with mock.patch.object(vpn_check.socket, "getaddrinfo",
+                               side_effect=OSError), \
+                mock.patch.object(vpn_check, "_http_json", return_value=reply):
+            same = vpn_check.dns_leak_test(exit_country="NL")
+            other = vpn_check.dns_leak_test(exit_country="DE")
+        self.assertFalse(same["leak"])
+        self.assertEqual([s["ip"] for s in same["servers"]], ["9.9.9.9"])
+        self.assertTrue(other["leak"])
+
+    def test_local_dns_verdict_uses_resolver_kind(self):
+        from app4.vpn_check import local_dns_verdict
+        self.assertIsNone(local_dns_verdict(False, ["10.0.0.1"]))
+        self.assertTrue(local_dns_verdict(True, ["10.0.0.1", "1.1.1.1"]))
+        self.assertTrue(local_dns_verdict(True, ["192.168.1.1"]))
+        self.assertFalse(local_dns_verdict(True, ["1.1.1.1", "9.9.9.9"]))
+
+    def test_engine_flags_ip_change_once(self):
+        from app4.vpn_check import VpnEngine
+        ips = iter(["1.1.1.1", "1.1.1.1", "2.2.2.2"])
+
+        def checker(do_leak=True):
+            return {"tunnels": ["wg0"], "tunnel": True,
+                    "exit": {"ip": next(ips), "country_code": "NL"},
+                    "dns": [],
+                    "leak": {"servers": [], "leak": False} if do_leak else None}
+
+        engine = VpnEngine(leak_every=3600, checker=checker)
+        first = engine.step(now=1000)
+        self.assertIsNone(first["ip_changed"])
+        self.assertIsNone(engine.step(now=1001)["ip_changed"])
+        third = engine.step(now=1002)
+        self.assertEqual(third["ip_changed"], {"old": "1.1.1.1", "new": "2.2.2.2"})
+        self.assertIsNotNone(third["last_change"])
+        self.assertFalse(third["leak_appeared"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

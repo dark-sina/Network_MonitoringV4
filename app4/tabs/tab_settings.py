@@ -14,9 +14,11 @@ from app4.ui_common import card, scroll_page
 # Sidebar groups, repeated here so the guide mirrors the real navigation.
 _GUIDE_GROUPS: list[tuple[str, list[tuple[str, str]]]] = [
     ("group_monitor", [("dashboard", "📊"), ("nav_ping", "🎯"),
+                       ("nav_uptime", "📈"),
                        ("nav_processes", "🖥"), ("nav_history", "🗂")]),
     ("group_tools", [("nav_wifi", "📶"), ("nav_dns", "🌐"),
-                     ("nav_dnsset", "🧭"), ("nav_ipscan", "🛰"),
+                     ("nav_dnsset", "🧭"), ("nav_vpn", "🔒"),
+                     ("nav_ipscan", "🛰"),
                      ("nav_portscan", "🔌"), ("nav_geoip", "🌍"),
                      ("nav_speedtest", "⚡"), ("nav_capture", "📡"),
                      ("nav_diag", "🩺"), ("nav_netmon", "🍜")]),

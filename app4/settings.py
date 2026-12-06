@@ -37,6 +37,12 @@ DEFAULTS = {
     "window": {"w": 1180, "h": 720, "maximized": False},
     "last_tab": "dashboard",
     # allow_lan=False keeps the panel on 127.0.0.1: opt-in, not opt-out.
+    "uptime_targets": [],
+    "uptime_enabled": True,
+    # VPN / DNS-leak monitor: exit-IP change and leak alerts.
+    "vpn_check_enabled": True,
+    "vpn_alert_ip": True,
+    "vpn_last_ip": "",
     "remote": {"enabled": False, "port": 8756, "pin_salt": "", "pin_hash": "",
                "allow_lan": False},
 }

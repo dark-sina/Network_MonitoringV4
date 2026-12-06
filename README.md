@@ -1,9 +1,10 @@
-# Network Monitor v4.0.0
+# Network Monitor v4.1.0
 
 A Windows network and system monitor with a bilingual (فارسی / English) Qt
 interface: live bandwidth/CPU/RAM dashboard, per-process internet usage, ping,
-IP/port scans, DNS tools, Wi-Fi, GeoIP map, speed test, packet capture, game
-boost, firewall control, security audit, rule-based automation, notifications
+uptime/outage monitoring, VPN and DNS-leak checks, IP/port scans, DNS tools,
+Wi-Fi, GeoIP map, speed test, packet capture, game boost, firewall control,
+security audit, rule-based automation, notifications
 (Bale/Eitaa/Telegram/webhook/email) and a PIN-protected phone web panel.
 
 Everything runs locally. There is no account, no telemetry and no cloud
@@ -44,7 +45,10 @@ network_monitor4.py      entry point: single-instance lock, admin gate, window
 app4/                    the application (PySide6)
   main_window.py         thin shell: sidebar + stacked pages + engine wiring
   engine.py              QThread sampler (CPU/RAM/net rates) → Qt signals
-  tabs/                  one module per page (dashboard, ping, geoip, game…)
+  tabs/                  one module per page (dashboard, ping, uptime, vpn,
+                         geoip, game…)
+  uptime.py              per-minute uptime buckets + 5s sampler thread
+  vpn_check.py           tunnel/exit-IP detection and the DNS leak test
   webremote.py           PIN-protected HTTP panel for phones
   webpanel.html          the panel itself (fa/en, language injected by webremote)
   settings.py            atomic JSON settings in %APPDATA%\NetworkMonitor4

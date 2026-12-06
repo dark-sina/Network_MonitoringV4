@@ -89,6 +89,56 @@ speaks Persian and English.
 - The entire v3 Tk UI tree (`netmon/_legacy`) and the development leftovers in
   `.backup` — both remain in git history.
 
+## [4.1.0] — 2026-12-06
+
+Two new monitoring pages. Both run entirely on this machine: no account, no
+telemetry, and the only outbound calls are the exit-IP lookup and the DNS
+leak service described below.
+
+### Uptime monitor (پایداری شبکه / Uptime)
+
+- New **Uptime** page: one ping every 5 seconds to the default gateway, the
+  system DNS server and any host you add, so a dropped line is visible even
+  when nobody is looking at the dashboard.
+- Samples are folded into per-minute buckets in `uptime4.db`, so 30 days of
+  history costs a few hundred KB instead of millions of rows. Old buckets are
+  purged hourly.
+- Each target gets a 24-hour strip (green up / amber partial / red down), a
+  24h and 30d availability figure, average RTT, and a real outage log built
+  from consecutive failed minutes.
+- Two failed samples in a row count as an outage: one desktop/tray alert when
+  a target goes down and one when it comes back. Targets can be paused and the
+  history cleared from the page.
+- The sampler lives in the window, not the page, so it keeps running while
+  other pages are open and survives a language switch.
+
+### VPN & DNS leak (VPN و نشت DNS)
+
+- New **VPN & DNS Leak** page: detects tunnel adapters (WireGuard/Wintun,
+  OpenVPN TAP, Tailscale, Hiddify/Clash/Sing-box, Proton, …) and, importantly,
+  checks whether the *default route* actually goes through one of them.
+- Shows the external IP with country, city and ISP, refreshed every 90 seconds,
+  and remembers the last IP so a silent exit-node change is obvious.
+- Alerts (desktop + tray) when the external IP changes and when a DNS leak
+  appears.
+- DNS leak test: resolves unique `dnsleaktest.com` names through the system
+  resolver and asks `bash.ws` which DNS servers answered and where they are;
+  a server in a different country than the exit IP is reported as a leak.
+  The resolver addresses are also judged offline: with a tunnel up, a
+  private/LAN resolver means queries leave the tunnel. When the web service is
+  unreachable the offline verdict is still shown instead of a fake result.
+
+### Also
+
+- `UptimeStore` now closes each SQLite connection; leaving them open kept WAL
+  files locked and broke cleanup on Windows.
+- Fixed the uptime strip's paint bug when no 24h data had accumulated yet
+  (`dictionary indices must be integers`).
+- 8 new regression tests (uptime buckets/outages/purge, tunnel names, exit-IP
+  parsing, leak verdict, IP-change alert); 89 tests total.
+- New `release` workflow: pushing a `v*` tag builds the installer and uploads
+  it to the GitHub release automatically.
+
 ## [4.0.6] — 2026-12-06
 
 A reliability pass over the six sections that still misbehaved.

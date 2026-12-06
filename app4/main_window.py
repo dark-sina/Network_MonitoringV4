@@ -92,6 +92,20 @@ class MainWindow(QMainWindow):
         self._tour: OnboardingOverlay | None = None
 
         self._build_layout()
+        # uptime monitor: a QThread sampler plus per-minute rollups. Started
+        # here (not in the tab) so it keeps sampling while other pages are
+        # open and survives the language rebuild of the tab.
+        try:
+            from app4 import uptime
+            self.uptime_store = uptime.UptimeStore()
+            self.uptime_engine = uptime.UptimeEngine(
+                self.uptime_store, uptime.targets_from_settings(settings))
+            if settings.get("uptime_enabled", True):
+                self.uptime_engine.start()
+        except Exception:
+            self.uptime_store = None
+            self.uptime_engine = None
+
         self._build_pages()
         self._init_tray()
         self._init_game_watcher()
@@ -176,9 +190,11 @@ class MainWindow(QMainWindow):
         self.nav_btns: list[QPushButton] = []
         groups = [
             ("group_monitor", [("dashboard", "📊"), ("nav_ping", "🎯"),
+                               ("nav_uptime", "📈"),
                                ("nav_processes", "🖥"), ("nav_history", "🗂")]),
             ("group_tools", [("nav_wifi", "📶"), ("nav_dns", "🌐"),
-                             ("nav_dnsset", "🧭"), ("nav_ipscan", "🛰"),
+                             ("nav_dnsset", "🧭"), ("nav_vpn", "🔒"),
+                             ("nav_ipscan", "🛰"),
                              ("nav_portscan", "🔌"), ("nav_geoip", "🌍"),
                              ("nav_speedtest", "⚡"), ("nav_capture", "📡"),
                              ("nav_diag", "🩺"), ("nav_netmon", "🍜")]),
@@ -245,6 +261,8 @@ class MainWindow(QMainWindow):
         from app4.tabs.tab_security import SecurityTab
         from app4.tabs.tab_settings import AboutTab, SettingsTab
         from app4.tabs.tab_speedtest import SpeedtestTab
+        from app4.tabs.tab_uptime import UptimeTab
+        from app4.tabs.tab_vpn import VpnTab
         from app4.tabs.tab_wifi import WifiTab
 
         # (nav_key, builder) — keys MUST match NAV_KEYS order; entries whose
@@ -254,11 +272,13 @@ class MainWindow(QMainWindow):
         plan = [
             ("dashboard", lambda: self.dashboard),
             ("nav_ping", lambda: PingTab(self)),
+            ("nav_uptime", lambda: UptimeTab(self)),
             ("nav_processes", lambda: ProcessesTab(self)),
             ("nav_history", lambda: HistoryTab(self)),
             ("nav_wifi", lambda: WifiTab(self)),
             ("nav_dns", lambda: DnsTab(self)),
             ("nav_dnsset", lambda: DnsSetTab(self)),
+            ("nav_vpn", lambda: VpnTab(self)),
             ("nav_ipscan", lambda: IpScanTab(self)),
             ("nav_portscan", lambda: PortScanTab(self)),
             ("nav_geoip", lambda: GeoIpTab(self)),
@@ -568,6 +588,13 @@ class MainWindow(QMainWindow):
         try:
             if self._tray_icon:
                 self._tray_icon.stop()
+        except Exception:
+            pass
+        try:
+            engine = getattr(self, "uptime_engine", None)
+            if engine is not None:
+                engine.stop()
+                engine.wait(3000)
         except Exception:
             pass
         try:
