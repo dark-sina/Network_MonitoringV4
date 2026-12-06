@@ -89,6 +89,72 @@ speaks Persian and English.
 - The entire v3 Tk UI tree (`netmon/_legacy`) and the development leftovers in
   `.backup` — both remain in git history.
 
+## [4.0.6] — 2026-12-06
+
+A reliability pass over the six sections that still misbehaved.
+
+### GeoIP map
+
+- **Real map again, without a browser.** The Leaflet/MapLibre WebEngine map is
+  replaced by a QPainter raster-tile widget: no Chromium, no GPU, no blank
+  page. Google tiles are primary (the reliable host from Iran), with
+  OpenStreetMap and Esri as automatic fallbacks and a manual source selector.
+- Pan (drag), zoom (wheel / double-click), tile cache, daemon-thread loading
+  and an offline equirectangular fallback with the pin when nothing loads.
+- "My IP" no longer freezes the window: the public-IP lookup runs in a thread.
+
+### Game Boost
+
+- Priority now propagates to the game's **child processes** (Steam/launchers
+  spawn the real game exe, which the exact-exe match missed).
+- Pause/resume of background services uses one PowerShell call instead of one
+  per service (≈5× faster) and reports exactly what was stopped.
+- Background deprioritization compares process *names* correctly (the old
+  check compared a full path with a name list and never matched).
+- `full_boost` returns one uniform report (`ok` + per-step results); the web
+  panel no longer shows an empty step list.
+- Added `clear_qos_policies()` and correct live CPU-priority display.
+
+### Remote web panel
+
+- The settings button is authoritative: “Start” starts (and enables) the
+  panel even when the checkbox was off — the old code silently stopped it.
+- Bind/verification errors are caught and shown (port in use, listener not
+  answering) instead of being swallowed by a Qt slot; the status line always
+  reflects the real state.
+- The panel is re-ensured at startup, on settings save and whenever
+  monitoring starts, so it cannot stay off after a failed start.
+- Copy-address button, LAN warning and firewall hint added.
+- Fixed `GET /api/ipscan` (it filtered scan *events* instead of rows and always
+  returned zero hosts) and `POST /api/boost` full-boost reporting.
+
+### Speedtest
+
+- New UI: compact gauges with a log scale and tick labels, phase line, and four
+  result cards (ping, jitter, loaded latency, peak).
+- Correct measurement: 6 parallel download streams / 4 upload streams, NIC
+  counters sampled at 200 ms, 1.2 s slow-start discarded, sustained = bytes
+  over the measured window, peak = best 1 s window.
+- URL failover (Cloudflare → OVH → Hetzner); stop is immediate and no longer
+  leaves the worker in a stopped state.
+
+### Scanners
+
+- Host discovery connects all probe ports **simultaneously** with one `select`
+  window, uses 256 workers, and only falls back to ICMP when the fast raw
+  engine is available — a /24 now finishes in ~1–2 s instead of 6 s.
+- Reverse DNS moved to a daemon pool: hostnames stream in as updates instead of
+  blocking the scan (this was the main slowdown).
+- Port scan yields open ports immediately and grabs banners **in parallel after**
+  the connect phase; 1–1024 ports on localhost now takes ~2 s.
+- Both scanners honour a stop callback, so the Stop button reacts at once.
+
+### About / guide
+
+- The About page is now a real guide: hero card with version/section count/run
+  mode, live search, and one card per section (icon, name, what it does, and an
+  “Open” button that navigates straight there).
+
 ## [Unreleased]
 
 - Fix: the CPU-affinity prompt showed a Persian example in English mode.

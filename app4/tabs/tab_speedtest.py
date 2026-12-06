@@ -1,100 +1,104 @@
-"""app4.tabs.tab_speedtest — modern multi-threaded speedtest (request #4).
+"""app4.tabs.tab_speedtest — modern multi-connection speedtest.
 
-* Download: 6 parallel HTTP range-request chunks (urllib).
-* Upload: parallel Cloudflare POST workers.
-* Metrics: peak / sustained bandwidth, unloaded vs loaded latency
-  (bufferbloat ms + A+/A/B/C/D/F grade), jitter from ICMP samples.
-* Gauge panel with live counters; engine runs fully inside a QThread.
+Measurement model (rewritten):
+* Download runs 6 parallel HTTP streams; upload runs 4 parallel POST workers.
+* Speed is sampled from the OS NIC counters every 200 ms. The first 1.2 s are
+  discarded (TCP slow start), the sustained value is the byte delta over the
+  measured window and the peak is the best 1-second window — the old code
+  reported the cumulative average as both, which under-reported real links.
+* Every endpoint has fallbacks: if Cloudflare is blocked/unreachable the test
+  moves to the next URL instead of failing outright.
+* Bufferbloat is measured with small HTTP requests while a download hog runs;
+  the grade (A+…F) follows the added latency.
 """
+import math
 import threading
 import time
 import urllib.request
 
-from PySide6.QtCore import QThread, Signal, Qt
-from PySide6.QtGui import QPainter, QColor, QPen, QFont
+from PySide6.QtCore import QRectF, Qt, QThread, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
+    QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
 from app4.strings import tr
-from app4.ui_common import card
-from PySide6.QtWidgets import QScrollArea
-
-
-def _scroll(inner: QWidget) -> QWidget:
-    sc = QScrollArea()
-    sc.setWidgetResizable(True)
-    sc.setWidget(inner)
-    page = QWidget()
-    lay = QVBoxLayout(page)
-    lay.setContentsMargins(0, 0, 0, 0)
-    lay.addWidget(sc)
-    return page
+from app4.ui_common import card, scroll_page
 
 try:
     from netmon.data_tables import SPEED_SERVERS
-except Exception:  # legacy engine missing — keep a sane fallback
+except Exception:  # legacy table missing — keep a sane fallback
     SPEED_SERVERS = {
         "Auto (Cloudflare Edge)": {
             "ping_host": "1.1.1.1",
-            "dl_url": "https://speed.cloudflare.com/__down?bytes=100000000",
+            "dl_url": "https://speed.cloudflare.com/__down?bytes=25000000",
         },
     }
 
+_UA = {"User-Agent": "NetworkMonitor/4", "Accept-Encoding": "identity"}
+FALLBACK_DL = (
+    "https://speed.cloudflare.com/__down?bytes=25000000",
+    "https://proof.ovh.net/files/100Mb.dat",
+    "https://speed.hetzner.de/100MB.bin",
+)
 UP_URL = "https://speed.cloudflare.com/__up"
-DL_CHUNK = "https://speed.cloudflare.com/__down?bytes=10000000"
-WORKERS = 6
+PROBE_URL = "https://speed.cloudflare.com/__down?bytes=2000"
+DL_WORKERS = 6
+UP_WORKERS = 4
+DL_SECONDS = 9.0
+UP_SECONDS = 7.0
+WARMUP = 1.2
 
 
-def _bufferbloat_grade(ms: float) -> str:
-    if ms <= 30:
+def _grade(bloat_ms: float) -> str:
+    if bloat_ms <= 30:
         return "A+"
-    if ms <= 60:
+    if bloat_ms <= 60:
         return "A"
-    if ms <= 120:
+    if bloat_ms <= 120:
         return "B"
-    if ms <= 200:
+    if bloat_ms <= 200:
         return "C"
-    if ms <= 400:
+    if bloat_ms <= 400:
         return "D"
     return "F"
 
 
+def _mbps(delta_bytes: float, seconds: float) -> float:
+    return max(0.0, delta_bytes) * 8.0 / max(1e-6, seconds) / 1e6
+
+
 class SpeedWorker(QThread):
-    live = Signal(float, float)              # down_mbps, up_mbps
-    ping_ready = Signal(float)               # unloaded ms
-    loaded_latency = Signal(float, str)      # loaded ms, grade
-    jitter_ready = Signal(float)
-    peak_ready = Signal(float, float)        # peak down, peak up
-    phase = Signal(str)
-    done = Signal(float, float, float, float, float, float)
-    # down_sustained, up_sustained, ping, jitter, bufferbloat_ms, peak_down
+    live = Signal(float, float)      # down_mbps, up_mbps (live)
+    phase = Signal(str)              # ping / down / bloat / up
+    meta = Signal(dict)              # ping, jitter, loaded, grade
+    done = Signal(dict)
 
     def __init__(self, srv: dict, parent=None):
         super().__init__(parent)
-        self.srv = srv
+        self.srv = dict(srv or {})
         self._stop = False
 
     def stop(self):
         self._stop = True
 
     # ── helpers ───────────────────────────────────────────────────────────
-    def _iccmp_ping_ms(self, host: str) -> float | None:
+    def _ping(self, host: str, timeout: float = 1.5) -> float | None:
         try:
             from netmon.icmp import precise_ping
-            return precise_ping(host, timeout=1.5)
+            return precise_ping(host, timeout=timeout)
         except Exception:
             return None
 
-    def _measure_jitter(self, host: str, n: int = 8) -> float:
+    def _jitter(self, host: str, n: int = 8) -> float:
         samples = []
         for _ in range(n):
             if self._stop:
                 break
-            ms = self._iccmp_ping_ms(host)
+            ms = self._ping(host)
             if ms is not None:
                 samples.append(ms)
-            time.sleep(0.1)
+            time.sleep(0.08)
         if len(samples) < 2:
             return 0.0
         diffs = [abs(samples[i] - samples[i - 1])
@@ -104,122 +108,114 @@ class SpeedWorker(QThread):
     def _http_latency(self, url: str, timeout: float = 4.0) -> float | None:
         try:
             t0 = time.perf_counter()
-            req = urllib.request.Request(url, method="HEAD",
-                                         headers={"User-Agent": "NM/4"})
-            urllib.request.urlopen(req, timeout=timeout).read()
-            return (time.perf_counter() - t0) * 1000
+            req = urllib.request.Request(url, headers=_UA)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                r.read(2048)
+            return (time.perf_counter() - t0) * 1000.0
         except Exception:
-            try:
-                t0 = time.perf_counter()
-                req = urllib.request.Request(
-                    DL_CHUNK.replace("10000000", "1000"),
-                    headers={"User-Agent": "NM/4"})
-                urllib.request.urlopen(req, timeout=timeout).read()
-                return (time.perf_counter() - t0) * 1000
-            except Exception:
-                return None
+            return None
 
-    # ── phases ────────────────────────────────────────────────────────────
-    def run(self):
-        ua = {"User-Agent": "NetworkMonitor/4"}
+    def _dl_urls(self) -> list[str]:
+        urls: list[str] = []
+        own = str(self.srv.get("dl_url") or "")
+        if own:
+            urls.append(own)
+        for u in FALLBACK_DL:
+            if u not in urls:
+                urls.append(u)
+        return urls
 
-        # 1) unloaded latency + jitter (ICMP)
-        self.phase.emit("ping")
-        ping = 0.0
-        for _ in range(3):
-            if self._stop:
-                return
-            ms = self._iccmp_ping_ms(self.srv.get("ping_host", "1.1.1.1"))
-            if ms is not None:
-                if not ping:
-                    ping = ms
-                else:
-                    ping = min(ping, ms)
-        self.ping_ready.emit(ping)
-        jitter = self._measure_jitter(self.srv.get("ping_host", "1.1.1.1"))
-        self.jitter_ready.emit(jitter)
+    # ── measurement core ──────────────────────────────────────────────────
+    def _transfer(self, urls: list[str], seconds: float, upload: bool,
+                  workers: int) -> tuple[float, float]:
+        """Run parallel streams and sample NIC counters.
 
-        # 2) multi-threaded download
-        self.phase.emit("down")
-        down_sustained, peak_down = self._download(ua)
-        if self._stop:
-            return
-
-        # 3) loaded latency (bufferbloat) during a parallel download
-        self.phase.emit("bufferbloat")
-        bloat = self._bufferbloat(ua)
-
-        # 4) multi-threaded upload
-        self.phase.emit("up")
-        up_sustained, peak_up = self._upload(ua)
-
-        self.peak_ready.emit(peak_down, peak_up)
-        self.done.emit(down_sustained, up_sustained, ping, jitter, bloat,
-                       peak_down)
-
-    def _download(self, ua) -> tuple[float, float]:
-        """WORKERS parallel chunk downloads; returns (sustained, peak) Mbps.
-
-        Bandwidth is measured from psutil NIC counters (all interfaces) —
-        robust even when urllib buffers internally.
+        Returns ``(sustained_mbps, peak_mbps)``.
         """
         try:
             import psutil
         except Exception:
             return 0.0, 0.0
-        errors = [0]
+        stop = threading.Event()
+        counter = (psutil.net_io_counters().bytes_sent if upload
+                   else psutil.net_io_counters().bytes_recv)
 
-        def worker():
-            try:
-                req = urllib.request.Request(
-                    DL_CHUNK, headers={"User-Agent": "NM/4",
-                                       "Accept-Encoding": "identity"})
-                with urllib.request.urlopen(req, timeout=30) as r:
-                    while not self._stop:
-                        if not r.read(256 * 1024):
-                            break
-            except Exception:
-                errors[0] += 1
+        def stream(url: str):
+            while not stop.is_set():
+                try:
+                    if upload:
+                        payload = b"x" * (512 * 1024)
+                        req = urllib.request.Request(
+                            UP_URL, data=payload, method="POST",
+                            headers={"Content-Type": "application/octet-stream",
+                                     **_UA})
+                    else:
+                        req = urllib.request.Request(url, headers=_UA)
+                    with urllib.request.urlopen(req, timeout=15) as r:
+                        while not stop.is_set():
+                            chunk = r.read(256 * 1024)
+                            if not chunk:
+                                break
+                except Exception:
+                    return
 
-        threads = [threading.Thread(target=worker, daemon=True)
-                   for _ in range(WORKERS)]
-        t0 = time.perf_counter()
-        base = psutil.net_io_counters().bytes_recv
-        peak = [0.0]
-        last_emit = 0.0
+        threads = [threading.Thread(
+            target=stream, args=(urls[i % len(urls)],), daemon=True)
+            for i in range(workers)]
         for th in threads:
             th.start()
-        while any(th.is_alive() for th in threads) and not self._stop:
-            time.sleep(0.3)
-            el = time.perf_counter() - t0
-            got = psutil.net_io_counters().bytes_recv - base
-            mbps = got * 8 / max(1e-6, el) / 1e6
-            if mbps > peak[0]:
-                peak[0] = mbps
-            if el - last_emit > 0.5:
-                last_emit = el
-                self.live.emit(mbps, 0.0)
-            if el > 12:
-                break
-        el = max(1e-6, time.perf_counter() - t0)
-        got = psutil.net_io_counters().bytes_recv - base
-        sustained = got * 8 / el / 1e6
-        return sustained, peak[0]
 
-    def _bufferbloat(self, ua) -> float:
-        """Loaded latency minus unloaded latency while a chunk downloads."""
-        base = self._http_latency(DL_CHUNK.replace("10000000", "1000"))
+        samples: list[tuple[float, int]] = []
+        t0 = time.perf_counter()
+        while not self._stop:
+            time.sleep(0.2)
+            el = time.perf_counter() - t0
+            c = psutil.net_io_counters()
+            now = c.bytes_sent if upload else c.bytes_recv
+            samples.append((el, now))
+            if upload:
+                self.live.emit(0.0, _mbps(now - counter,
+                                          max(el, 0.2)))
+            else:
+                self.live.emit(_mbps(now - counter, max(el, 0.2)), 0.0)
+            if el >= seconds:
+                break
+        stop.set()
+
+        if len(samples) < 2:
+            return 0.0, 0.0
+        # discard the slow-start phase
+        base = next((s for s in samples if s[0] >= WARMUP), samples[-1])
+        tail = samples[-1]
+        sustained = _mbps(tail[1] - base[1], tail[0] - base[0])
+        # best 1-second window
+        peak = 0.0
+        j = 0
+        for i in range(len(samples)):
+            while j + 1 < len(samples) and samples[j + 1][0] - samples[i][0] <= 1.2:
+                j += 1
+            if j > i:
+                dt = samples[j][0] - samples[i][0]
+                peak = max(peak, _mbps(samples[j][1] - samples[i][1], dt))
+        return sustained, max(peak, sustained)
+
+    def _download(self) -> tuple[float, float]:
+        return self._transfer(self._dl_urls(), DL_SECONDS, False, DL_WORKERS)
+
+    def _upload(self) -> tuple[float, float]:
+        return self._transfer([UP_URL], UP_SECONDS, True, UP_WORKERS)
+
+    def _bufferbloat(self, base_url: str) -> float:
+        base = self._http_latency(base_url)
         if base is None:
             return 0.0
-        stop_dl = [False]
+        stop = threading.Event()
 
         def hog():
             try:
-                req = urllib.request.Request(
-                    DL_CHUNK, headers={"User-Agent": "NM/4",
-                                       "Accept-Encoding": "identity"})
-                with urllib.request.urlopen(req, timeout=25) as r:
-                    while not stop_dl[0]:
+                req = urllib.request.Request(self._dl_urls()[0], headers=_UA)
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    while not stop.is_set():
                         if not r.read(256 * 1024):
                             break
             except Exception:
@@ -227,71 +223,56 @@ class SpeedWorker(QThread):
 
         th = threading.Thread(target=hog, daemon=True)
         th.start()
-        time.sleep(1.0)                       # let the download saturate
-        loaded_samples = []
+        time.sleep(1.0)
+        loaded = []
         for _ in range(6):
             if self._stop:
                 break
-            ms = self._http_latency(DL_CHUNK.replace("10000000", "1000"))
+            ms = self._http_latency(base_url)
             if ms is not None:
-                loaded_samples.append(ms)
-        stop_dl[0] = True
-        if not loaded_samples:
+                loaded.append(ms)
+        stop.set()
+        if not loaded:
             return 0.0
-        loaded = min(loaded_samples)
-        bloat = max(0.0, loaded - base)
-        self.loaded_latency.emit(loaded, _bufferbloat_grade(bloat))
-        return bloat
+        return max(0.0, min(loaded) - base)
 
-    def _upload(self, ua) -> tuple[float, float]:
-        payload = b"x" * (512 * 1024)
-        sent_total = [0]
-        peak = [0.0]
-        lock = threading.Lock()
-        t0 = time.perf_counter()
+    # ── thread body ───────────────────────────────────────────────────────
+    def run(self):
+        host = self.srv.get("ping_host", "1.1.1.1")
+        self.phase.emit("ping")
+        ping = 0.0
+        for _ in range(4):
+            if self._stop:
+                return
+            ms = self._ping(host)
+            if ms is not None:
+                ping = ms if not ping else min(ping, ms)
+        jitter = self._jitter(host)
+        self.meta.emit({"ping": ping, "jitter": jitter})
+        if self._stop:
+            return
 
-        def worker():
-            while not self._stop:
-                try:
-                    req = urllib.request.Request(
-                        UP_URL, data=payload, method="POST",
-                        headers={"Content-Type": "application/octet-stream",
-                                 "User-Agent": "NM/4"})
-                    with urllib.request.urlopen(req, timeout=20) as r:
-                        r.read()
-                    with lock:
-                        sent_total[0] += len(payload)
-                except Exception:
-                    break
+        self.phase.emit("down")
+        down, peak_down = self._download()
+        if self._stop:
+            return
 
-        threads = [threading.Thread(target=worker, daemon=True)
-                   for _ in range(3)]
-        for th in threads:
-            th.start()
-        last = 0.0
-        while any(th.is_alive() for th in threads) and not self._stop:
-            time.sleep(0.3)
-            with lock:
-                mbps = sent_total[0] * 8 / max(1e-6, time.perf_counter() - t0) / 1e6
-            if mbps > peak[0]:
-                peak[0] = mbps
-            if mbps - last > 0.5 or last == 0.0:
-                last = mbps
-                self.live.emit(0.0, mbps)
-            if time.perf_counter() - t0 > 8:
-                self._stop_ref_stop()
-                break
-        el = max(1e-6, time.perf_counter() - t0)
-        with lock:
-            sustained = sent_total[0] * 8 / el / 1e6
-        return sustained, peak[0]
+        self.phase.emit("bloat")
+        bloat = self._bufferbloat(PROBE_URL)
+        self.meta.emit({"ping": ping, "jitter": jitter,
+                        "loaded": bloat, "grade": _grade(bloat)})
 
-    def _stop_ref_stop(self):
-        self._stop = True
+        self.phase.emit("up")
+        up, peak_up = self._upload()
+
+        self.done.emit({"down": down, "up": up, "ping": ping,
+                        "jitter": jitter, "bloat": bloat,
+                        "grade": _grade(bloat),
+                        "peak_down": peak_down, "peak_up": peak_up})
 
 
 class _Gauge(QWidget):
-    """Semi-circular bandwidth gauge with live Mbps text."""
+    """Semi-circular log-scale speed gauge."""
 
     def __init__(self, title: str, color: str):
         super().__init__()
@@ -299,53 +280,73 @@ class _Gauge(QWidget):
         self._color = QColor(color)
         self._value = 0.0
         self._peak = 0.0
-        self.setMinimumSize(200, 150)
+        self.setMinimumSize(220, 200)
+        self.setMaximumHeight(250)
 
-    def set_value(self, mbps: float, peak: float = 0.0):
-        self._value = mbps
-        if peak:
-            self._peak = peak
+    def set_value(self, mbps: float, peak: float | None = None):
+        self._value = max(0.0, float(mbps or 0.0))
+        if peak is not None:
+            self._peak = max(self._peak, float(peak or 0.0))
         self.update()
+
+    def reset(self):
+        self._value = self._peak = 0.0
+        self.update()
+
+    @staticmethod
+    def _frac(v: float) -> float:
+        return 0.0 if v <= 0 else min(1.0, math.log10(1 + v) / math.log10(1001))
 
     def paintEvent(self, event):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
-        rect = self.rect().adjusted(12, 12, -12, -24)
-
+        # Keep the arc anchored to the top; the card may be much taller than
+        # the gauge needs, so a fixed aspect box avoids a huge empty area.
+        size = min(w - 56, (h - 54) * 1.85)
+        size = max(120.0, size)
+        rect = QRectF((w - size) / 2.0, 30, size, size * 0.56)
         # track
-        pen = QPen(QColor("#21262D"), 10)
+        pen = QPen(QColor("#21262D"), 12)
         pen.setCapStyle(Qt.RoundCap)
         p.setPen(pen)
-        p.drawArc(rect, 180 * 16, 180 * 16)
-        # value
-        frac = max(0.0, min(1.0, self._value / 1000.0 if self._value <= 1000
-                            else 1.0))
-        # log-ish scale: 1000 Mbps spans the dial
-        import math
-        frac = 0 if self._value <= 0 else min(
-            1.0, math.log10(1 + self._value) / math.log10(1 + 1000))
+        p.drawArc(rect, 180 * 16, -180 * 16)
+        # value arc
         pen.setColor(self._color)
         p.setPen(pen)
-        p.drawArc(rect, 180 * 16, int(-180 * 16 * frac))
+        p.drawArc(rect, 180 * 16, int(-180 * 16 * self._frac(self._value)))
 
+        # ticks + labels
+        p.setFont(QFont("Segoe UI", 7))
+        for v in (1, 10, 100, 1000):
+            f = self._frac(v)
+            ang = math.radians(180 - 180 * f)
+            cx, cy = rect.center().x(), rect.center().y()
+            rx, ry = rect.width() / 2, rect.height() / 2
+            tx = cx + math.cos(ang) * (rx + 12)
+            ty = cy - math.sin(ang) * (ry + 12)
+            p.setPen(QColor("#6E7681"))
+            p.drawText(int(tx) - 12, int(ty) + 3, 30, 12,
+                       Qt.AlignHCenter, str(v))
+
+        # numbers
         p.setPen(QColor("#E6EAEF"))
-        f = QFont()
-        f.setPointSize(16)
-        f.setBold(True)
-        p.setFont(f)
-        txt = f"{self._value:,.1f}"
-        p.drawText(rect.adjusted(0, 10, 0, 0), Qt.AlignHCenter | Qt.AlignVCenter,
-                   txt)
+        f1 = QFont()
+        f1.setPointSize(20)
+        f1.setBold(True)
+        p.setFont(f1)
+        p.drawText(QRectF(0, rect.center().y() - 18, w, 34),
+                   Qt.AlignHCenter, f"{self._value:,.1f}")
+        p.setPen(QColor("#8B949E"))
         f2 = QFont()
         f2.setPointSize(8)
         p.setFont(f2)
-        p.setPen(QColor("#8B949E"))
-        p.drawText(rect.adjusted(0, 42, 0, 0),
-                   Qt.AlignHCenter | Qt.AlignVCenter, "Mbps")
-        p.drawText(self.rect().adjusted(0, 0, 0, -6),
-                   Qt.AlignHCenter | Qt.AlignBottom,
-                   f"{self._title}  ·  peak {self._peak:,.0f}")
+        p.drawText(QRectF(0, rect.center().y() + 16, w, 16),
+                   Qt.AlignHCenter, "Mbps")
+        p.drawText(QRectF(0, h - 40, w, 18), Qt.AlignHCenter, self._title)
+        p.setPen(QColor("#6E7681"))
+        p.drawText(QRectF(0, h - 22, w, 14), Qt.AlignHCenter,
+                   f"peak {self._peak:,.1f}")
         p.end()
 
 
@@ -364,18 +365,26 @@ class SpeedtestTab(QWidget):
         v.setSpacing(16)
 
         head, hl = card("")
-        hl.addWidget(QLabel("🎯 " + t("sp_node")))
+        top = QHBoxLayout()
+        title = QLabel("⚡ speedtest")
+        title.setObjectName("H2")
+        top.addWidget(title)
+        top.addStretch(1)
+        top.addWidget(QLabel(t("sp_node")))
         self.node = QComboBox()
         self.node.addItems(list(SPEED_SERVERS.keys()))
-        self.node.setCurrentIndex(0)
-        self.node.setMinimumWidth(260)
+        self.node.setMinimumWidth(240)
+        top.addWidget(self.node)
         self.go = QPushButton("🚀 " + t("sp_start"))
         self.go.setObjectName("Primary")
         self.go.setFixedHeight(36)
         self.go.clicked.connect(self._toggle)
-        hl.addWidget(self.node)
-        hl.addWidget(self.go)
-        hl.addStretch(1)
+        top.addWidget(self.go)
+        hl.addLayout(top)
+        self.phase_lbl = QLabel(t("sp_best"))
+        self.phase_lbl.setObjectName("Muted")
+        self.phase_lbl.setWordWrap(True)
+        hl.addWidget(self.phase_lbl)
         v.addWidget(head)
 
         gauges, gl = card("")
@@ -386,56 +395,72 @@ class SpeedtestTab(QWidget):
         grow.addWidget(self.g_down, 1)
         grow.addWidget(self.g_up, 1)
         gl.addLayout(grow)
-        v.addWidget(gauges, 2)
+        v.addWidget(gauges)
 
-        stats, stats_lay = card(t("sp_stats"))
-        from PySide6.QtWidgets import QFormLayout
-        form = QFormLayout()
-        form.setContentsMargins(0, 0, 0, 0)
-        self.lbl_ping = self._metric(form, "📶 " + t("sp_ping"))
-        self.lbl_jitter = self._metric(form, "📈 " + t("sp_jitter"))
-        self.lbl_bloat = self._metric(form, "🌊 Bufferbloat")
-        self.lbl_peak = self._metric(form, "⚡ Peak")
-        stats_lay.addLayout(form)
-        v.addWidget(stats)
+        res, rl = card(t("sp_summary"))
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        self.box_ping = self._stat(row, "📶 " + t("sp_ping"))
+        self.box_jitter = self._stat(row, "📈 " + t("sp_jitter"))
+        self.box_loaded = self._stat(row, "🌊 " + t("sp_loaded"))
+        self.box_peak = self._stat(row, "⚡ " + t("sp_peak"))
+        rl.addLayout(row)
+        self.grade_lbl = QLabel("—")
+        self.grade_lbl.setObjectName("H2")
+        rl.addWidget(self.grade_lbl)
+        v.addWidget(res)
+        v.addStretch(1)          # keep the header/gauge cards compact
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(_scroll(inner))
+        lay.addWidget(scroll_page(inner))
 
+    # ── UI helpers ────────────────────────────────────────────────────────
     @staticmethod
-    def _metric(form, label: str) -> QLabel:
-        lbl = QLabel("—")
-        lbl.setObjectName("Metric")
-        form.addRow(label, lbl)
-        return lbl
+    def _stat(parent_lay, caption: str) -> QLabel:
+        box = QFrame(objectName="Stat")
+        bv = QVBoxLayout(box)
+        bv.setContentsMargins(12, 8, 12, 8)
+        bv.setSpacing(2)
+        val = QLabel("—")
+        val.setObjectName("H2")
+        cap = QLabel(caption)
+        cap.setObjectName("Muted")
+        cap.setWordWrap(True)
+        bv.addWidget(val)
+        bv.addWidget(cap)
+        parent_lay.addWidget(box, 1)
+        return val
 
+    # ── run / stop ────────────────────────────────────────────────────────
     def _toggle(self):
+        t = lambda k: tr(self.main.lang, k)
         if self._worker and self._worker.isRunning():
             self._worker.stop()
-            self.go.setText("🚀 " + tr(self.main.lang, "sp_start"))
+            self.go.setText("🚀 " + t("sp_start"))
+            self.phase_lbl.setText(t("sp_phase_stopped"))
             return
-        t = lambda k: tr(self.main.lang, k)
         srv = SPEED_SERVERS[self.node.currentText()]
-        for lbl in (self.lbl_ping, self.lbl_jitter, self.lbl_bloat,
-                    self.lbl_peak):
+        self.g_down.reset()
+        self.g_up.reset()
+        for lbl in (self.box_ping, self.box_jitter, self.box_loaded,
+                    self.box_peak):
             lbl.setText("…")
-        self.g_down.set_value(0.0, 0.0)
-        self.g_up.set_value(0.0, 0.0)
+        self.grade_lbl.setText("—")
+        self.phase_lbl.setText("⏳ …")
         self._worker = SpeedWorker(srv)
+        self._worker.phase.connect(self._on_phase)
         self._worker.live.connect(self._live)
-        self._worker.ping_ready.connect(
-            lambda ms: self.lbl_ping.setText(f"{ms:,.0f} ms"))
-        self._worker.jitter_ready.connect(
-            lambda j: self.lbl_jitter.setText(f"{j:,.1f} ms"))
-        self._worker.loaded_latency.connect(
-            lambda ms, g: self.lbl_bloat.setText(f"+{ms:,.0f} ms  [{g}]"))
-        self._worker.peak_ready.connect(self._peak)
+        self._worker.meta.connect(self._meta)
         self._worker.done.connect(self._done)
         self._worker.finished.connect(
             lambda: self.go.setText("🚀 " + tr(self.main.lang, "sp_start")))
         self._worker.start()
-        self.go.setText("⏹ " + tr(self.main.lang, "ips_stop"))
+        self.go.setText("⏹ " + t("sp_stop"))
+
+    def _on_phase(self, key: str):
+        t = lambda k: tr(self.main.lang, k)
+        self.phase_lbl.setText(t(f"sp_phase_{key}"))
 
     def _live(self, down: float, up: float):
         if down:
@@ -443,17 +468,24 @@ class SpeedtestTab(QWidget):
         if up:
             self.g_up.set_value(up)
 
-    def _peak(self, peak_down: float, peak_up: float):
-        self.g_down.set_value(self.g_down._value, peak_down)
-        self.g_up.set_value(self.g_up._value, peak_up)
-        self.lbl_peak.setText(
-            f"⬇ {peak_down:,.1f} / ⬆ {peak_up:,.1f} Mbps")
+    def _meta(self, d: dict):
+        if d.get("ping"):
+            self.box_ping.setText(f"{d['ping']:,.0f} ms")
+        if "jitter" in d:
+            self.box_jitter.setText(f"{d['jitter']:,.1f} ms")
+        if "loaded" in d:
+            self.box_loaded.setText(f"+{d['loaded']:,.0f} ms")
+            self.grade_lbl.setText(f"{tr(self.main.lang, 'sp_grade')}: "
+                                   f"{d.get('grade') or '—'}")
 
-    def _done(self, down, up, ping, jitter, bloat, peak_down):
-        self.g_down.set_value(down, peak_down)
-        self.g_up.set_value(up)
-        self.lbl_ping.setText(f"{ping:,.0f} ms")
-        self.lbl_jitter.setText(f"{jitter:,.1f} ms")
-        self.lbl_bloat.setText(f"+{bloat:,.0f} ms  "
-                               f"[{_bufferbloat_grade(bloat)}]")
-        self.lbl_peak.setText(f"⬇ {peak_down:,.1f} Mbps")
+    def _done(self, d: dict):
+        self.g_down.set_value(d.get("down", 0.0), d.get("peak_down", 0.0))
+        self.g_up.set_value(d.get("up", 0.0), d.get("peak_up", 0.0))
+        self.box_ping.setText(f"{d.get('ping', 0):,.0f} ms")
+        self.box_jitter.setText(f"{d.get('jitter', 0):,.1f} ms")
+        self.box_loaded.setText(f"+{d.get('bloat', 0):,.0f} ms")
+        self.box_peak.setText(f"⬇ {d.get('peak_down', 0):,.1f} / "
+                              f"⬆ {d.get('peak_up', 0):,.1f}")
+        t = lambda k: tr(self.main.lang, k)
+        self.phase_lbl.setText(t("sp_phase_done"))
+        self.grade_lbl.setText(f"{t('sp_grade')}: {d.get('grade') or '—'}")

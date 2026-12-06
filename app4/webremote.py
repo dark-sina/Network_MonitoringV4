@@ -98,6 +98,8 @@ class _State:
         self.fails: dict[str, list[float]] = {}    # ip -> fail timestamps
         self.settings: dict | None = None          # live settings reference
         self.httpd: ThreadingHTTPServer | None = None
+        self.thread: threading.Thread | None = None
+        self.last_error: str = ""
         self.bind = DEFAULT_BIND
         self.port = 0
         self.started_ts = 0.0
@@ -325,12 +327,17 @@ def api_geoip(host: str) -> dict:
 
 
 def api_ipscan(cidr: str) -> dict:
-    from app4.scanners import subnet_scan
     import ipaddress
-    net = ipaddress.ip_network(cidr, strict=False)
+    from app4.scanners import subnet_scan
+    try:
+        net = ipaddress.ip_network(cidr, strict=False)
+    except Exception as exc:
+        return {"error": f"invalid range: {exc}"}
     if net.num_addresses > 1024:
         return {"error": "range too large (max 1024 hosts)"}
-    alive = [r for r in subnet_scan(str(net)) if r.get("online")]
+    # subnet_scan yields events; only rows carry the online flag.
+    alive = [ev["row"] for ev in subnet_scan(str(net))
+             if "row" in ev and ev["row"].get("online")]
     return {"count": len(alive), "hosts": alive[:512]}
 
 
@@ -498,7 +505,12 @@ def api_boost(body: dict) -> dict:
             if not exe:
                 return {"error": "exe name required"}
             res = game_boost.full_boost(exe)
-            return {"ok": res.get("ok", True), "steps": res.get("steps", [])}
+            steps = [{"step": k, "ok": ok, "message": msg}
+                     for k, ok, msg in res.get("steps", [])]
+            return {"ok": bool(res.get("ok")), "steps": steps,
+                    "message": " | ".join(
+                        f"{s['step']}:{'OK' if s['ok'] else 'FAIL'}"
+                        for s in steps)}
         else:
             return {"error": "unknown action"}
         return {"ok": ok, "message": msg}
@@ -557,27 +569,41 @@ def api_logs(lines: int = 150) -> dict:
 
 
 def api_speedtest() -> dict:
+    """Quick phone-friendly download test with URL failover."""
     import urllib.request
     from netmon.icmp import precise_ping
-    lat = precise_ping("1.1.1.1", 1.0)
-    size = 8_000_000
-    url = f"https://speed.cloudflare.com/__down?bytes={size}"
-    try:
-        t0 = time.time()
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        n = 0
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            while True:
-                chunk = resp.read(65536)
-                if not chunk:
-                    break
-                n += len(chunk)
-        dt = max(1e-3, time.time() - t0)
-        return {"mbps": round(n * 8 / dt / 1e6, 1),
-                "mb_down": round(n / 2**20, 2),
-                "latency_ms": round(lat, 1) if lat else None}
-    except Exception as exc:
-        return {"error": f"speedtest failed: {exc}"}
+    lat = precise_ping("1.1.1.1", 1.5)
+    urls = ("https://speed.cloudflare.com/__down?bytes=25000000",
+            "https://proof.ovh.net/files/10Mb.dat",
+            "https://speed.hetzner.de/10MB.bin")
+    last = ""
+    for url in urls:
+        try:
+            t0 = time.time()
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "Mozilla/5.0",
+                              "Accept-Encoding": "identity"})
+            n = 0
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    n += len(chunk)
+                    if time.time() - t0 > 12:
+                        break
+            dt = max(1e-3, time.time() - t0)
+            if n < 200_000:
+                last = "server returned too little data"
+                continue
+            return {"mbps": round(n * 8 / dt / 1e6, 1),
+                    "mb_down": round(n / 2**20, 2),
+                    "latency_ms": round(lat, 1) if lat else None,
+                    "server": url.split("/")[2]}
+        except Exception as exc:
+            last = str(exc)[:90]
+            continue
+    return {"error": f"speedtest failed: {last or 'unreachable'}"}
 
 
 # ── request plumbing ────────────────────────────────────────────────────────
@@ -801,8 +827,12 @@ def _api_version() -> str:
 # ── lifecycle ───────────────────────────────────────────────────────────────
 def start(port: int = DEFAULT_PORT, settings: dict | None = None,
           bind: str = DEFAULT_BIND) -> int:
-    """Start the panel server; returns the bound port. Idempotent-ish:
-    restarts when the port changes.
+    """Start the panel server; returns the bound port.
+
+    Raises ``RuntimeError`` with a readable message when the port cannot be
+    bound (in use / permission) or the listener does not answer — the old
+    version let the OSError escape into a Qt slot, so pressing “start” did
+    nothing visible and the panel stayed off.
 
     ``bind`` defaults to loopback. Pass ``0.0.0.0`` only when the user asked
     for phone access on the local network (settings['remote']['allow_lan']).
@@ -810,7 +840,12 @@ def start(port: int = DEFAULT_PORT, settings: dict | None = None,
     stop()
     _state.settings = settings if settings is not None else {}
     _state.bind = bind
-    httpd = ThreadingHTTPServer((bind, int(port)), _Handler)
+    _state.last_error = ""
+    try:
+        httpd = ThreadingHTTPServer((bind, int(port)), _Handler)
+    except OSError as exc:
+        _state.last_error = str(exc)
+        raise RuntimeError(str(exc)) from exc
     httpd.daemon_threads = True
     _state.httpd = httpd
     _state.port = httpd.server_address[1]
@@ -818,11 +853,22 @@ def start(port: int = DEFAULT_PORT, settings: dict | None = None,
     th = threading.Thread(target=httpd.serve_forever, name="nm4-webremote",
                           daemon=True)
     th.start()
+    _state.thread = th
+    # Prove the listener is really answering before reporting success.
+    host = "127.0.0.1" if bind in ("0.0.0.0", "", "::") else bind
+    try:
+        with socket.create_connection((host, _state.port), timeout=2.0):
+            pass
+    except Exception as exc:
+        _state.last_error = f"listener not answering: {exc}"
+        stop()
+        raise RuntimeError(_state.last_error) from exc
     return _state.port
 
 
 def stop() -> None:
     httpd, _state.httpd = _state.httpd, None
+    _state.thread = None
     if httpd is not None:
         try:
             httpd.shutdown()
@@ -835,7 +881,12 @@ def stop() -> None:
 
 
 def is_running() -> bool:
-    return _state.httpd is not None
+    th = _state.thread
+    return _state.httpd is not None and (th is None or th.is_alive())
+
+
+def last_error() -> str:
+    return _state.last_error
 
 
 def shutdown_hook() -> None:

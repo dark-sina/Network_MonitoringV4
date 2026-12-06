@@ -1,7 +1,8 @@
 """app4.tabs.tab_ipscan — LAN IP / subnet scanner (request #4).
 
-Concurrent async discovery: IP + reverse-DNS hostname + RTT (ping ms),
-live progress bar, auto-detected local CIDR as placeholder, export CSV.
+Concurrent discovery with a live progress bar: rows appear the moment a host
+answers, hostnames stream in afterwards (reverse DNS never blocks the scan),
+RTT is shown per host and the result can be exported to CSV.
 """
 import csv
 import socket
@@ -18,6 +19,7 @@ from app4.strings import tr
 
 class IpScanWorker(QThread):
     row = Signal(dict)            # {"ip","hostname","rtt","online"}
+    host = Signal(str, str)       # ip, hostname (late reverse-DNS update)
     progress = Signal(int, int)
     finished_scan = Signal(int)
 
@@ -32,9 +34,15 @@ class IpScanWorker(QThread):
     def run(self):
         found = 0
         try:
-            for ev in scanners.subnet_scan(self.cidr):
+            for ev in scanners.subnet_scan(self.cidr,
+                                           should_stop=lambda: self._stop):
                 if self._stop:
                     break
+                if "update" in ev:
+                    up = ev["update"]
+                    if up.get("hostname"):
+                        self.host.emit(up["ip"], up["hostname"])
+                    continue
                 self.progress.emit(ev["done"], ev["total"])
                 row = ev["row"]
                 if row["online"]:
@@ -54,6 +62,7 @@ class IpScanTab(QWidget):
         self.main = main
         self._worker: IpScanWorker | None = None
         self._rows: list[list[str]] = []
+        self._row_by_ip: dict[str, int] = {}
         self._build()
 
     def _build(self):
@@ -116,14 +125,25 @@ class IpScanTab(QWidget):
                 return
             self.range_input.setText(cidr)
         if "/" not in cidr:
-            cidr += "/24"
+            # Allow "192.168.1.1-50" as a shorthand for a small range.
+            if "-" in cidr:
+                base, _, tail = cidr.rpartition(".")
+                try:
+                    a, b = tail.split("-", 1)
+                    cidr = f"{base}.{int(a)}-{int(b)}"
+                except ValueError:
+                    cidr += "/24"
+            else:
+                cidr += "/24"
         self._rows.clear()
+        self._row_by_ip.clear()
         self.table.setRowCount(0)
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.status.setText("⏳ …")
         self._worker = IpScanWorker(cidr)
         self._worker.row.connect(self._row)
+        self._worker.host.connect(self._hostname)
         self._worker.progress.connect(self._progress)
         self._worker.finished_scan.connect(
             lambda n: self.status.setText(f"✅ {n} " + t("ips_found")))
@@ -144,11 +164,21 @@ class IpScanTab(QWidget):
 
     def _row(self, row: dict):
         vals = [row["ip"], row["hostname"] or "—", row["rtt"]]
+        self._row_by_ip[row["ip"]] = len(self._rows)
         self._rows.append(vals)
         r = self.table.rowCount()
         self.table.insertRow(r)
         for c, val in enumerate(vals):
             self.table.setItem(r, c, QTableWidgetItem(str(val)))
+
+    def _hostname(self, ip: str, name: str):
+        idx = self._row_by_ip.get(ip)
+        if idx is None or not name:
+            return
+        self._rows[idx][1] = name
+        item = self.table.item(idx, 1)
+        if item is not None:
+            item.setText(name)
 
     def _progress(self, done, total):
         if total:

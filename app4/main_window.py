@@ -326,14 +326,37 @@ class MainWindow(QMainWindow):
                 "notifications": lambda: list(
                     getattr(self.notifications, "_lines", [])[-100:]),
             })
-            r = self.settings.get("remote", {})
-            if r.get("enabled") and r.get("pin_salt") and r.get("pin_hash"):
-                # Loopback unless the user explicitly allowed phone/LAN access.
-                bind = "0.0.0.0" if r.get("allow_lan") else webremote.DEFAULT_BIND
-                webremote.start(int(r.get("port", 8756)), self.settings,
-                                bind=bind)
+            self.ensure_remote()
         except Exception:
             pass
+
+    def ensure_remote(self) -> bool:
+        """Start (or restart) the web panel when settings say it is enabled.
+
+        Called at startup, from the settings save path and whenever the
+        monitoring engine starts — the panel must never stay off just because
+        a previous start failed or the port changed.
+        """
+        from app4 import webremote
+        r = self.settings.get("remote", {})
+        enabled = bool(r.get("enabled") and r.get("pin_salt")
+                       and r.get("pin_hash"))
+        if not enabled:
+            if webremote.is_running():
+                webremote.stop()
+            return False
+        port = int(r.get("port", 8756) or 8756)
+        if webremote.is_running() and webremote.bound_port() == port:
+            return True
+        bind = "0.0.0.0" if r.get("allow_lan") else webremote.DEFAULT_BIND
+        try:
+            webremote.start(port, self.settings, bind=bind)
+            return True
+        except Exception as exc:
+            page = getattr(self, "notifications", None)
+            if page is not None:
+                page.log(f"⚠ web panel: {exc}")
+            return False
 
     def _init_tray(self):
         self._tray_icon = None
@@ -466,6 +489,12 @@ class MainWindow(QMainWindow):
         self.engine.set_channels(self.settings.get("channels", []))
         self.engine.start()
         self.engine_status.setText("🟢 " + self.T("engine_on"))
+        # Keep the remote panel alive with monitoring (it is a separate server
+        # thread, but a failed earlier start must not leave it off forever).
+        try:
+            self.ensure_remote()
+        except Exception:
+            pass
 
     def stop_engine(self):
         if self.engine:

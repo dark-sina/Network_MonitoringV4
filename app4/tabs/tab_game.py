@@ -54,7 +54,7 @@ class InstalledScanWorker(QThread):
                     if not f.lower().endswith(".lnk"):
                         continue
                     name = os.path.splitext(f)[0]
-                    if name.lower() not in gb.KNOWN_GAME_PROCESSES.values() \
+                    if name.lower() not in gb.KNOWN_GAME_PROCESSES \
                             and "game" not in f.lower():
                         continue
                     path = self._resolve_lnk(os.path.join(dirpath, f))
@@ -135,9 +135,10 @@ class ActionWorker(QThread):
         try:
             if self.kind == "full":
                 report = gb.full_boost(self.arg)
-                ok = all(v[0] for v in report.values())
-                msg = " | ".join(f"{k}:{'OK' if v[0] else 'FAIL'}"
-                                 for k, v in report.items())
+                ok = bool(report.get("ok"))
+                msg = " | ".join(f"{k}:{'OK' if step_ok else 'FAIL'}"
+                                 for k, step_ok, _detail
+                                 in report.get("steps", []))
             elif self.kind == "trim":
                 ok, msg = gb.trim_ram()
             elif self.kind == "power":
@@ -386,7 +387,16 @@ class GameBoostTab(QWidget):
         w.done.connect(self._action_done)
         w.extra.connect(self._services_stopped)
         self._workers.append(w)
+        w.finished.connect(lambda w=w: self._drop_worker(w))
         w.start()
+
+    def _drop_worker(self, w):
+        """Forget a finished QThread (the old list grew for the whole run)."""
+        try:
+            self._workers.remove(w)
+        except ValueError:
+            pass
+        w.deleteLater()
 
     def _action_done(self, ok: bool, msg: str):
         self.status.setText(("✅ " if ok else "❌ ") + msg[:120])
@@ -406,10 +416,12 @@ class GameBoostTab(QWidget):
         w = GameDetectWorker()
         w.done.connect(self._games)
         self._workers.append(w)
+        w.finished.connect(lambda w=w: self._drop_worker(w))
         w.start()
         ra = RunningAppsWorker()
         ra.done.connect(self._running_catalog)
         self._workers.append(ra)
+        ra.finished.connect(lambda r=ra: self._drop_worker(r))
         ra.start()
 
     def _scan_installed(self):
@@ -417,6 +429,7 @@ class GameBoostTab(QWidget):
         w = InstalledScanWorker()
         w.done.connect(self._installed)
         self._workers.append(w)
+        w.finished.connect(lambda w=w: self._drop_worker(w))
         w.start()
 
     def _installed(self, items):
@@ -521,7 +534,8 @@ class GameBoostTab(QWidget):
             self.table.setItem(r, 1, QTableWidgetItem(str(g["pid"])))
             self.table.setItem(r, 2, QTableWidgetItem(g["exe"]))
             self.table.setItem(r, 3, QTableWidgetItem(str(tier)))
-            self.table.setItem(r, 4, QTableWidgetItem("Normal"))
+            self.table.setItem(r, 4, QTableWidgetItem(
+                gb.process_priority(int(g["pid"]))))
 
     # ── actions ───────────────────────────────────────────────────────────
     def _full_boost(self):

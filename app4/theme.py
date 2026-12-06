@@ -74,7 +74,17 @@ QWidget {{ background: transparent; }}
 QLabel {{ background: transparent; }}
 QLabel#H1 {{ font-size: 20px; font-weight: 700; }}
 QLabel#H2 {{ font-size: 15px; font-weight: 600; }}
+QLabel#H3 {{ font-size: 13px; font-weight: 600; }}
+QLabel#Glyph {{ font-size: 22px; }}
 QLabel#Muted {{ color: {p['muted']}; }}
+QFrame#GuideItem {{
+    background: {p['root']}; border: 1px solid {p['border']};
+    border-radius: 8px;
+}}
+QFrame#Stat {{
+    background: {p['root']}; border: 1px solid {p['border']};
+    border-radius: 8px;
+}}
 QLabel#Metric {{ font-size: 26px; font-weight: 700; color: {p['accent']}; }}
 QLabel#NavGroup {{
     color: {p['accent']}; font-size: 11px; font-weight: 700;
