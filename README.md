@@ -1,4 +1,4 @@
-# Network Monitor v4.1.0
+# Network Monitor v4.1.1
 
 A Windows network and system monitor with a bilingual (فارسی / English) Qt
 interface: live bandwidth/CPU/RAM dashboard, per-process internet usage, ping,
