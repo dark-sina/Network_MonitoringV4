@@ -86,25 +86,7 @@
 
 ---
 
-## 📦 بسته‌بندی
 
-### ساخت exe
-
-```bash
-.venv\Scripts\pyinstaller.exe --noconfirm network_monitor4.spec
-```
-
-خروجی: `dist\NetworkMonitor4\NetworkMonitor4.exe` (one-folder برای سرعت راه‌اندازی بیشتر).
-
-### نصبساز تک‌فایل
-
-```bash
-.venv\Scripts\python.exe scripts\make_installer.py
-```
-
-خروجی: `dist\NetworkMonitor-Setup-<version>.exe` (~۱۸۰MB، LZMA2). نصب per-user به‌صورت پیش‌فرض (بدون UAC)، با Start-menu و uninstall. حذف برنامه، `%APPDATA%\NetworkMonitor4` و DB تاریخچه را حفظ می‌کند.
-
----
 
 ## 🔔 به‌روزرسانی
 
