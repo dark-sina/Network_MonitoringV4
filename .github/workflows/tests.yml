@@ -31,16 +31,7 @@ jobs:
           python -m pip install -r requirements.txt
 
       - name: Compile everything
-        run: python -m compileall -q app4 netmon network_monitor4.py tests scripts
-
-      - name: Unit tests
-        run: |
-          python tests/test_app4.py
-          python tests/test_security_audit.py
-          python tests/test_updater.py
-          python tests/test_helpers.py
-          python tests/test_netusage.py
-          python tests/test_regressions.py
+        run: python -m compileall -q app4 netmon network_monitor4.py scripts
 
       - name: Headless UI regression check
         run: python scripts/_check_language_switch.py

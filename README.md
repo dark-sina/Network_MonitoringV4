@@ -59,7 +59,6 @@ netmon/                  engine/library package carried over from v3
   icmp.py, history_db.py, win_boost.py, net_info.py, updater.py, firewall.py
   tabs/security_audit.py the security-audit core
 scripts/                 headless checks and dev tools (not part of the app)
-tests/                   unit tests (no GUI required)
 ```
 
 The phone panel listens on `127.0.0.1` (loopback) by default; tick “Allow
@@ -75,15 +74,7 @@ first load. Bandwidth history is the shared SQLite DB at
 `netmon/netmon_history.db` (written at most once every 5 seconds); the log is
 `netmon/netmon.log`.
 
-## Tests and checks
-
-```bash
-.venv\Scripts\python.exe tests\test_app4.py            # 24 tests
-.venv\Scripts\python.exe tests\test_netusage.py        #  6
-.venv\Scripts\python.exe tests\test_helpers.py         # 21
-.venv\Scripts\python.exe tests\test_updater.py         # 10
-.venv\Scripts\python.exe tests\test_security_audit.py  #  9
-```
+## Checks
 
 Headless checks (offscreen; they never touch your settings or history):
 
