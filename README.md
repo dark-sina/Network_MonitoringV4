@@ -7,7 +7,7 @@ Live bandwidth, per-process traffic, uptime, VPN/DNS-leak checks, scans, GeoIP,<
 speed test, packet capture, Game Boost, firewall, security audit and automation — all local.</p>
 
 <p>
-<a href="https://github.com/dark-sina/Network_MonitoringV4/releases"><img alt="version" src="https://img.shields.io/badge/version-4.2.2-2563eb?style=flat-square"></a>
+<a href="https://github.com/dark-sina/Network_MonitoringV4/releases"><img alt="version" src="https://img.shields.io/badge/version-4.2.3-2563eb?style=flat-square"></a>
 <a href="#"><img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square"></a>
 <a href="#"><img alt="python" src="https://img.shields.io/badge/python-3.14%2B-3776AB?style=flat-square"></a>
 <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square"></a>
@@ -40,6 +40,28 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 | **اتوماسیون** | قوانین تریگر‑اکشن با پریست‌های آماده (گیمینگ، محدودسازی، قرنطینهٔ ترافیک مشکوک) |
 | **اعلان‌ها** | Bale، Eitaa، Telegram، webhook، ایمیل و اعلان دسکتاپ/ترِی |
 | **پنل راه دور** | پنل وب گوشی با ورود PIN — پیش‌فرض فقط روی `127.0.0.1` |
+
+### بخش‌ها
+
+نوار کنار ۹ بخش دارد و هر بخش صفحه‌هایش را با تب نشان می‌دهد:
+
+| بخش | صفحه‌ها |
+| :--- | :--- |
+| **داشبورد** | نمای کلی |
+| **شبکه** | کارت‌های شبکه، Wi-Fi، تنظیم DNS، پایداری |
+| **پینگ و کیفیت** | پینگ، عیب‌یاب، تست سرعت، مصرف برنامه‌ها |
+| **سیستم** | پروسه‌ها، تاریخچه |
+| **ابزارها** | ابزار DNS، اسکن IP، اسکن پورت، GeoIP، کپچر بسته‌ها |
+| **امنیت** | VPN و نشت DNS، فایروال، امنیت |
+| **بازی و اتوماسیون** | حالت بازی، اتوماسیون |
+| **اعلان‌ها** | کانال‌های اعلان و لاگ اعلان‌ها |
+| **تنظیمات** | تنظیمات، راهنما، درباره |
+
+### دسترس‌پذیری
+
+- بخش‌ها به‌ترتیب با `Ctrl+1` تا `Ctrl+9` باز می‌شوند؛ `Ctrl+K` پالت فرمان را باز می‌کند. در حالت محدود، بخش‌هایی که همهٔ صفحه‌هایشان ادمین می‌خواهند پنهان می‌شوند.
+- تب‌ها و دکمه‌های نوار بالا نام دسترس‌پذیری دارند و با `Tab` و کلیدهای جهت کار می‌کنند.
+- حالت تمرکز صفحه‌کلید با رنگ فیروزه‌ای (accent) نشان داده می‌شود.
 
 ### نیازمندی‌ها
 
@@ -127,6 +149,28 @@ py -3.15 -m venv .venv
 | **Notifications** | Bale, Eitaa, Telegram, webhook, email and desktop/tray alerts |
 | **Remote access** | PIN-protected phone web panel — loopback-only (`127.0.0.1`) by default |
 
+### Sections
+
+The sidebar holds 9 sections. Each section shows its pages as tabs:
+
+| Section | Pages |
+| :--- | :--- |
+| **Dashboard** | overview |
+| **Network** | adapters, Wi-Fi, Set DNS, uptime |
+| **Latency & quality** | ping, diagnostics, speed test, per-app usage |
+| **System** | processes, history |
+| **Tools** | DNS tools, IP scan, port scan, GeoIP, packet capture |
+| **Security** | VPN & DNS leak, firewall, security |
+| **Game & automation** | game mode, automation |
+| **Notifications** | channels and the notification log |
+| **Settings** | settings, help, about |
+
+### Accessibility
+
+- `Ctrl+1` to `Ctrl+9` open the sections in sidebar order; `Ctrl+K` opens the command palette. In restricted mode, a section whose pages all need admin is hidden.
+- Tabs and top-bar buttons have accessible names and work with `Tab` and the arrow keys.
+- Keyboard focus uses the accent color (cyan).
+
 ### Requirements
 
 | Component | Requirement |
@@ -178,6 +222,7 @@ Produces `dist\NetworkMonitor4\NetworkMonitor4.exe` and `dist\NetworkMonitor-Set
 .venv\Scripts\python.exe scripts\_check_language_switch.py   # language switch + tour
 .venv\Scripts\python.exe scripts\_check_no_persian.py        # en mode has no Persian left
 .venv\Scripts\python.exe scripts\_check_layout.py 1280 860   # no page overflows
+.venv\Scripts\python.exe scripts\_check_game_picker.py       # Game Mode picker catalog
 .venv\Scripts\python.exe scripts\_smoke_live.py              # live engine end-to-end
 ```
 
