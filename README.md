@@ -7,7 +7,7 @@ Live bandwidth, per-process traffic, uptime, VPN/DNS-leak checks, scans, GeoIP,<
 speed test, packet capture, Game Boost, firewall, security audit and automation — all local.</p>
 
 <p>
-<a href="https://github.com/dark-sina/Network_MonitoringV4/releases"><img alt="version" src="https://img.shields.io/badge/version-4.2.3-2563eb?style=flat-square"></a>
+<a href="https://github.com/dark-sina/Network_MonitoringV4/releases"><img alt="version" src="https://img.shields.io/badge/version-4.2.4-2563eb?style=flat-square"></a>
 <a href="#"><img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square"></a>
 <a href="#"><img alt="python" src="https://img.shields.io/badge/python-3.14%2B-3776AB?style=flat-square"></a>
 <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square"></a>
@@ -52,7 +52,7 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 | **پینگ و کیفیت** | پینگ، عیب‌یاب، تست سرعت، مصرف برنامه‌ها |
 | **سیستم** | پروسه‌ها، تاریخچه |
 | **ابزارها** | ابزار DNS، اسکن IP، اسکن پورت، GeoIP، کپچر بسته‌ها |
-| **امنیت** | VPN و نشت DNS، فایروال، امنیت |
+| **امنیت** | VPN و نشت DNS، فایروال، اسکن امنیتی ویندوز با امتیاز ۰ تا ۱۰۰ |
 | **بازی و اتوماسیون** | حالت بازی، اتوماسیون |
 | **اعلان‌ها** | کانال‌های اعلان و لاگ اعلان‌ها |
 | **تنظیمات** | تنظیمات، راهنما، درباره |
@@ -62,6 +62,7 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 - بخش‌ها به‌ترتیب با `Ctrl+1` تا `Ctrl+9` باز می‌شوند؛ `Ctrl+K` پالت فرمان را باز می‌کند. در حالت محدود، بخش‌هایی که همهٔ صفحه‌هایشان ادمین می‌خواهند پنهان می‌شوند.
 - تب‌ها و دکمه‌های نوار بالا نام دسترس‌پذیری دارند و با `Tab` و کلیدهای جهت کار می‌کنند.
 - حالت تمرکز صفحه‌کلید با رنگ فیروزه‌ای (accent) نشان داده می‌شود.
+- چرخ ماوس مقدار کادرها را عوض نمی‌کند. اول روی کادر کلیک کن؛ تا آن موقع چرخ همان صفحه را اسکرول می‌کند.
 
 ### نیازمندی‌ها
 
@@ -160,7 +161,7 @@ The sidebar holds 9 sections. Each section shows its pages as tabs:
 | **Latency & quality** | ping, diagnostics, speed test, per-app usage |
 | **System** | processes, history |
 | **Tools** | DNS tools, IP scan, port scan, GeoIP, packet capture |
-| **Security** | VPN & DNS leak, firewall, security |
+| **Security** | VPN & DNS leak, firewall, Windows security audit with a 0-100 score |
 | **Game & automation** | game mode, automation |
 | **Notifications** | channels and the notification log |
 | **Settings** | settings, help, about |
@@ -170,6 +171,7 @@ The sidebar holds 9 sections. Each section shows its pages as tabs:
 - `Ctrl+1` to `Ctrl+9` open the sections in sidebar order; `Ctrl+K` opens the command palette. In restricted mode, a section whose pages all need admin is hidden.
 - Tabs and top-bar buttons have accessible names and work with `Tab` and the arrow keys.
 - Keyboard focus uses the accent color (cyan).
+- The mouse wheel does not change a field. Click the field first; until then the wheel scrolls the page.
 
 ### Requirements
 
