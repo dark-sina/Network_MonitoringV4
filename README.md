@@ -64,6 +64,10 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 - حالت تمرکز صفحه‌کلید با رنگ فیروزه‌ای (accent) نشان داده می‌شود.
 - چرخ ماوس مقدار کادرها را عوض نمی‌کند. اول روی کادر کلیک کن؛ تا آن موقع چرخ همان صفحه را اسکرول می‌کند.
 
+### بهبود کارایی (۴٫۷٫۰)
+
+صفحه‌های پنهان دیگر در پس‌زمینه تازه‌سازی نمی‌کنند: تایمر هر صفحه با ترک آن متوقف می‌شود و با برگشت، دوباره روشن می‌شود و یک بار تازه‌سازی می‌کند. نمونه‌گیر مصرف اینترنت فقط وقتی صفحه‌اش باز است هر ۱ ثانیه کار می‌کند (در بقیهٔ مواقع هر ۳ ثانیه) و وضعیت فرایندها فقط در نمای کامل و حداکثر هر ۳۰ ثانیه خوانده می‌شود. در اندازه‌گیری روی یک سیستم با همهٔ صفحه‌های یک‌بار بازشده، مصرف CPU همهٔ رشته‌ها در حالت بی‌کار حدود ۸ برابر کم شد.
+
 ### نیازمندی‌ها
 
 | مورد | توضیح |
@@ -172,6 +176,10 @@ The sidebar holds 9 sections. Each section shows its pages as tabs:
 - Tabs and top-bar buttons have accessible names and work with `Tab` and the arrow keys.
 - Keyboard focus uses the accent color (cyan).
 - The mouse wheel does not change a field. Click the field first; until then the wheel scrolls the page.
+
+### Performance (4.7.0)
+
+Hidden pages no longer refresh in the background: a page's timers pause when you leave it and resume with one refresh when you come back. The network-usage sampler runs every second only while its page is on screen (every 3 seconds otherwise), and process states are read only in the full view and at most every 30 seconds. Measured on one machine with every page opened once, idle CPU time of all threads dropped about 8 times.
 
 ### Requirements
 
