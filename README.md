@@ -68,6 +68,10 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 
 صفحه‌های پنهان دیگر در پس‌زمینه تازه‌سازی نمی‌کنند: تایمر هر صفحه با ترک آن متوقف می‌شود و با برگشت، دوباره روشن می‌شود و یک بار تازه‌سازی می‌کند. نمونه‌گیر مصرف اینترنت فقط وقتی صفحه‌اش باز است هر ۱ ثانیه کار می‌کند (در بقیهٔ مواقع هر ۳ ثانیه) و وضعیت فرایندها فقط در نمای کامل و حداکثر هر ۳۰ ثانیه خوانده می‌شود. در اندازه‌گیری روی یک سیستم با همهٔ صفحه‌های یک‌بار بازشده، مصرف CPU همهٔ رشته‌ها در حالت بی‌کار حدود ۸ برابر کم شد.
 
+### رفع ایرادهای Game Boost (۴٫۷٫۰)
+
+انتخاب پاور پلن در حالت بازی درست انجام می‌شود (قبلاً همیشه «طرح پیدا نشد» برمی‌گشت، پلن عوض نمی‌شد و طرح Ultimate Performance هر بار تکراری ساخته می‌شد). محدودیت QoS هم برای هر برنامه نام یکتای خودش را می‌گیرد، پس محدود کردن چند برنامه هم‌زمان کار می‌کند و پاک‌سازی همهٔ سیاست‌های محدودیت را برمی‌دارد. توجه: QoS ویندوز فقط آپلود را محدود می‌کند.
+
 ### نیازمندی‌ها
 
 | مورد | توضیح |
@@ -180,6 +184,10 @@ The sidebar holds 9 sections. Each section shows its pages as tabs:
 ### Performance (4.7.0)
 
 Hidden pages no longer refresh in the background: a page's timers pause when you leave it and resume with one refresh when you come back. The network-usage sampler runs every second only while its page is on screen (every 3 seconds otherwise), and process states are read only in the full view and at most every 30 seconds. Measured on one machine with every page opened once, idle CPU time of all threads dropped about 8 times.
+
+### Game Boost fixes (4.7.0)
+
+Game Mode now switches the power plan correctly (before, it always reported "plan not found", left the plan unchanged and created a duplicate Ultimate Performance scheme on every attempt). The QoS throttle also gets a unique policy name per program, so several apps can be capped at once, and cleanup removes every throttle policy. Note: Windows QoS limits upload only.
 
 ### Requirements
 
