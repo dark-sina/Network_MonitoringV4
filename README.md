@@ -30,16 +30,18 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 | دسته | قابلیت‌ها |
 | :--- | :--- |
 | **پایش زنده** | پهنای باند، CPU، RAM و نمودارهای روند، با تاریخچهٔ پایدار در SQLite |
-| **مصرف هر برنامه** | نرخ اینترنت به‌ازای هر پروسه؛ مقادیر نمونه‌گیری‌شده به‌عنوان «تخمینی» علامت می‌خورند |
-| **پینگ و پایداری** | ICMP بومی ویندوز، باکت‌های دقیقه‌ای، نوار ۲۴ساعته/۳۰روزه و لاگ واقعی قطعی |
-| **VPN و نشت DNS** | تشخیص تونل، IP خروجی با اجماع چند منبع، هشدار تغییر IP و نشت |
-| **اسکن و DNS** | اسکن IP و پورت، ابزارهای DNS، تنظیم DNS با پریست و بنچمارک تأخیر |
+| **مصرف هر برنامه** | نرخ اینترنت به‌ازای هر پروسه و سقف دانلود روزانهٔ هر برنامه؛ مقادیر نمونه‌گیری‌شده به‌عنوان «تخمینی» علامت می‌خورند |
+| **مقصدهای هر برنامه** | تاریخچهٔ (برنامه، IP) با نام میزبان و هشدار مقصد جدید |
+| **پینگ و پایداری** | ICMP بومی ویندوز، تریس‌روت، باکت‌های دقیقه‌ای، نوار ۲۴ساعته/۳۰روزه و لاگ واقعی قطعی |
+| **VPN و نشت DNS** | تشخیص تونل، IP خروجی با اجماع چند منبع، هشدار تغییر IP و نشت، و کیل‌سوییچ هنگام قطع VPN |
+| **اسکن و DNS** | اسکن IP و پورت، ابزارهای DNS، مانیتور کوئری‌های DNS، تنظیم DNS با پریست و بنچمارک تأخیر |
 | **شبکه و ابزار** | جزئیات Wi-Fi، نقشهٔ GeoIP، تست سرعت، ضبط پکت (PCAP/CSV) |
 | **بهینه‌سازی** | Game Boost، اولویت‌دهی، طرح Ultimate Performance، پاک‌سازی RAM، محدودیت پهنای باند |
-| **امنیت** | کنترل فایروال و Security Audit با امتیازدهی دسته‌بندی‌شده |
+| **امنیت** | کنترل فایروال، قطع اینترنت هر برنامه با یک کلیک و Security Audit با امتیازدهی دسته‌بندی‌شده |
 | **اتوماسیون** | قوانین تریگر‑اکشن با پریست‌های آماده (گیمینگ، محدودسازی، قرنطینهٔ ترافیک مشکوک) |
 | **اعلان‌ها** | Bale، Eitaa، Telegram، webhook، ایمیل و اعلان دسکتاپ/ترِی |
 | **پنل راه دور** | پنل وب گوشی با ورود PIN — پیش‌فرض فقط روی `127.0.0.1` |
+| **بات تلگرام** | کنترل دکمه‌ای برنامه از تلگرام با جفت‌سازی امن و حالت فقط‌خواندنی |
 
 ### بخش‌ها
 
@@ -49,9 +51,9 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 | :--- | :--- |
 | **داشبورد** | نمای کلی |
 | **شبکه** | کارت‌های شبکه، Wi-Fi، تنظیم DNS، پایداری |
-| **پینگ و کیفیت** | پینگ، عیب‌یاب، تست سرعت، مصرف برنامه‌ها |
-| **سیستم** | پروسه‌ها، تاریخچه |
-| **ابزارها** | ابزار DNS، اسکن IP، اسکن پورت، GeoIP، کپچر بسته‌ها |
+| **پینگ و کیفیت** | پینگ، عیب‌یاب، تریس‌روت، تست سرعت، مصرف برنامه‌ها، مقصدها |
+| **سیستم** | پروسه‌ها، تاریخچه، بهینه‌سازی |
+| **ابزارها** | ابزار DNS، مانیتور DNS، اسکن IP، اسکن پورت، GeoIP، کپچر بسته‌ها |
 | **امنیت** | VPN و نشت DNS، فایروال، اسکن امنیتی ویندوز با امتیاز ۰ تا ۱۰۰ |
 | **بازی و اتوماسیون** | حالت بازی، اتوماسیون |
 | **اعلان‌ها** | کانال‌های اعلان و لاگ اعلان‌ها |
@@ -103,10 +105,11 @@ py -3.15 -m venv .venv
 | مسیر | محتوا |
 | :--- | :--- |
 | `%APPDATA%\NetworkMonitor4\netmon_settings4.json` | تنظیمات، زبان، کانال‌های اعلان و هش PIN |
-| `netmon\netmon_history.db` | تاریخچهٔ پهنای باند (SQLite) |
-| `netmon\netmon.log` | لاگ برنامه |
+| `%APPDATA%\NetworkMonitor4\uptime4.db` | تاریخچهٔ پایداری/قطعی (SQLite) |
+| `%APPDATA%\NetworkMonitor4\telegram_audit.log` | لاگ دستورهای بات تلگرام (بدون توکن) |
+| `netmon_history.db` و `netmon.log` کنار فایل اجرایی (در اجرای از سورس: داخل پوشهٔ `netmon`) | تاریخچهٔ پهنای باند/مقصدها/DNS (SQLite) و لاگ برنامه |
 
-هیچ دادهٔ کاربری به سروری ارسال نمی‌شود؛ فقط درخواست‌هایی که خودت فعال کرده‌ای.
+هیچ دادهٔ کاربری به سروری ارسال نمی‌شود؛ فقط درخواست‌هایی که خودت فعال کرده‌ای. حذف برنامه (آن‌اینستال) این داده‌ها را پاک نمی‌کند.
 
 ### ساخت نسخهٔ قابل‌نصب
 
@@ -147,16 +150,18 @@ py -3.15 -m venv .venv
 | Category | Capabilities |
 | :--- | :--- |
 | **Live monitoring** | Bandwidth, CPU, RAM and trend sparklines, backed by persistent SQLite history |
-| **Per-process usage** | Per-process internet rates; sampling-based values are marked as *estimated* |
-| **Ping & uptime** | Native Windows ICMP, per-minute buckets, a 24h/30d strip and a real outage log |
-| **VPN & DNS leak** | Tunnel detection, exit IP with a multi-source consensus, alerts on IP change and leaks |
-| **Scanning & DNS** | IP and port scans, DNS tools, Set DNS with presets and a latency benchmark |
+| **Per-process usage** | Per-process internet rates and a per-app daily download cap; sampling-based values are marked as *estimated* |
+| **App destinations** | (app, IP) history with host names and a new-destination alert |
+| **Ping & uptime** | Native Windows ICMP, traceroute, per-minute buckets, a 24h/30d strip and a real outage log |
+| **VPN & DNS leak** | Tunnel detection, exit IP with a multi-source consensus, alerts on IP change and leaks, and a kill switch when the VPN drops |
+| **Scanning & DNS** | IP and port scans, DNS tools, a DNS query monitor, Set DNS with presets and a latency benchmark |
 | **Network tools** | Wi-Fi details, GeoIP map, speed test, packet capture (PCAP/CSV) |
 | **Optimization** | Game Boost, process priority, Ultimate Performance plan, RAM trim, bandwidth limits |
-| **Security** | Firewall control and Security Audit with per-category scoring |
+| **Security** | Firewall control, one-click per-app internet block and Security Audit with per-category scoring |
 | **Automation** | Trigger-action rules with ready-made presets (gaming, throttling, suspicious-traffic quarantine) |
 | **Notifications** | Bale, Eitaa, Telegram, webhook, email and desktop/tray alerts |
 | **Remote access** | PIN-protected phone web panel — loopback-only (`127.0.0.1`) by default |
+| **Telegram bot** | Button-driven control from Telegram with secure pairing and a read-only mode |
 
 ### Sections
 
@@ -166,9 +171,9 @@ The sidebar holds 9 sections. Each section shows its pages as tabs:
 | :--- | :--- |
 | **Dashboard** | overview |
 | **Network** | adapters, Wi-Fi, Set DNS, uptime |
-| **Latency & quality** | ping, diagnostics, speed test, per-app usage |
-| **System** | processes, history |
-| **Tools** | DNS tools, IP scan, port scan, GeoIP, packet capture |
+| **Latency & quality** | ping, diagnostics, traceroute, speed test, per-app usage, destinations |
+| **System** | processes, history, optimization |
+| **Tools** | DNS tools, DNS monitor, IP scan, port scan, GeoIP, packet capture |
 | **Security** | VPN & DNS leak, firewall, Windows security audit with a 0-100 score |
 | **Game & automation** | game mode, automation |
 | **Notifications** | channels and the notification log |
@@ -220,10 +225,11 @@ The UI ships in Persian (right-to-left) and English (left-to-right); switch in *
 | Path | Contents |
 | :--- | :--- |
 | `%APPDATA%\NetworkMonitor4\netmon_settings4.json` | Settings, language, notification channels and the PIN hash |
-| `netmon\netmon_history.db` | Bandwidth history (SQLite) |
-| `netmon\netmon.log` | Application log |
+| `%APPDATA%\NetworkMonitor4\uptime4.db` | Uptime/outage history (SQLite) |
+| `%APPDATA%\NetworkMonitor4\telegram_audit.log` | Telegram bot command log (never the token) |
+| `netmon_history.db` and `netmon.log` next to the executable (from source: inside the `netmon` folder) | Bandwidth/destination/DNS history (SQLite) and the application log |
 
-Nothing is uploaded; only the requests you enable are made.
+Nothing is uploaded; only the requests you enable are made. Uninstalling does not delete this data.
 
 ### Packaging
 
