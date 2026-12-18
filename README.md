@@ -7,7 +7,7 @@ Live bandwidth, per-process traffic, uptime, VPN/DNS-leak checks, scans, GeoIP,<
 speed test, packet capture, Game Boost, firewall, security audit and automation — all local.</p>
 
 <p>
-<a href="https://github.com/dark-sina/Network_MonitoringV4/releases"><img alt="version" src="https://img.shields.io/badge/version-4.8.0-2563eb?style=flat-square"></a>
+<a href="https://github.com/dark-sina/Network_MonitoringV4/releases"><img alt="version" src="https://img.shields.io/badge/version-4.8.1-2563eb?style=flat-square"></a>
 <a href="#"><img alt="platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?style=flat-square"></a>
 <a href="#"><img alt="python" src="https://img.shields.io/badge/python-3.14%2B-3776AB?style=flat-square"></a>
 <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-16a34a?style=flat-square"></a>
@@ -49,7 +49,7 @@ speed test, packet capture, Game Boost, firewall, security audit and automation 
 
 | بخش | صفحه‌ها |
 | :--- | :--- |
-| **داشبورد** | نمای کلی |
+| **داشبورد** | نمای کلی خلوت با چیدمان قابل تنظیم، حالت مینیمال و کارت وضعیت سرورهای VPN |
 | **شبکه** | کارت‌های شبکه، Wi-Fi، تنظیم DNS، پایداری |
 | **پینگ و کیفیت** | پینگ، عیب‌یاب، تریس‌روت، تست سرعت، مصرف برنامه‌ها، مقصدها |
 | **سیستم** | پروسه‌ها، تاریخچه، بهینه‌سازی |
